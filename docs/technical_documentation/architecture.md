@@ -72,7 +72,7 @@ warning that names the offending line.
   chart metadata by `closing_price_from_metadata()`, but only if it provably traded on the
   bar's date and the session is over; any doubt drops the bar. FT's dated endpoint has no
   session times, so `fetch_ft_quotes()` stores a row only once `ft_row_settled()` says
-  16:00 New York (`FT_SETTLED_HOUR`) on its date has passed; the 21:05 UTC run is after
+  16:00 New York (`FT_SETTLED_HOUR`) on its date has passed; the 22:10 UTC run is after
   that all year round. A zero-volume bar more than `UNTRADED_SPIKE_RATIO` (1.2) from both
   neighbours is dropped as another listing's price (`is_untraded_spike()`), and on a `GBp`
   line a bar more than `QUOTING_UNIT_FACTOR` (50) below the median is in pounds and is
@@ -170,13 +170,14 @@ them.)
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
-| `scrape.yml` | two runs, 21:05 and 09:17 UTC; `scrape.yml` is canonical. Also manual | daily run, then commit and push |
+| `scrape.yml` | one run, 22:10 UTC; `scrape.yml` is canonical. Also manual (the owner's workstation triggers it at 22:10 UTC) | daily run, then commit and push |
 | `backfill.yml` | manual only | rebuild from a chosen date |
 | `test.yml` | push and pull request | tests on Python 3.10, 3.12 and 3.14 with both coverage gates |
 
-- 21:05 UTC is after the US close all year round (21:00 UTC in winter, 20:00 UTC in
-  summer). 09:17 UTC picks up the funds' previous-day NAVs and any close the evening run
-  missed. GitHub starts scheduled runs hours late, so each time is a "not before".
+- 22:10 UTC is after the US close all year round (21:00 UTC in winter, 20:00 UTC in
+  summer); a fund's NAV, published the next morning, comes in the next day's run. GitHub
+  starts scheduled runs hours late, so the time is a "not before"; the workstation's
+  manual trigger starts at once.
 - `scrape.yml` and `backfill.yml` share a concurrency group so they cannot push at
   the same time.
 - Commit steps run with `if: always()`, so a partial run still saves what it fetched.

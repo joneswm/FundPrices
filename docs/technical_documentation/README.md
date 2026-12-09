@@ -26,7 +26,7 @@ or at the owner rather than repeating it, so a change is made once and cannot dr
 
 | Fact | Canonical source |
 |------|------------------|
-| Run schedule (two runs, 21:05 and 09:17 UTC) | [`.github/workflows/scrape.yml`](../../.github/workflows/scrape.yml); the prose in README and AGENTS describes it, the workflow file is canonical |
+| Run schedule (one run, 22:10 UTC) | [`.github/workflows/scrape.yml`](../../.github/workflows/scrape.yml); the prose in README and AGENTS describes it, the workflow file is canonical |
 | Source codes (`YA`, `FT`, `IV`, `GF`) and run modes | [`architecture.md`](architecture.md) |
 | Command-line options and the functions behind them | [`api_reference.md`](api_reference.md) |
 | Data file formats (`data/*.csv`, `.price`, the summary) | [`README.md`](../../README.md), Output Files |

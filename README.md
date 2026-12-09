@@ -473,20 +473,18 @@ AAPL,2024-01-03,184.25,USD
 ### GitHub Actions
 The project includes automated execution via GitHub Actions:
 
-- **Schedule**: two runs a day, 21:05 UTC after the US close all year round and 09:17 UTC for the
-  funds' previous-day NAVs and any close a late evening run missed. `scrape.yml` is canonical for
-  the schedule (`05 21 * * *` and `17 9 * * *`). GitHub starts scheduled runs hours late, so these
-  are "not before" times
+- **Schedule**: one run a day, 22:10 UTC, after the US close all year round. `scrape.yml` is
+  canonical for the schedule (`10 22 * * *`). GitHub starts scheduled runs hours late, so this is a
+  "not before" time; the owner's workstation also triggers the run by hand at 22:10 UTC, which
+  starts at once
 - **Manual triggers**: Run on-demand from GitHub Actions tab
 - **Output**: Automatically commits results to the repository
 
 ### Local Automation
 ```bash
-# Mirror the two-run schedule of scrape.yml: 21:05 UTC after the US close, and
-# 09:17 UTC for the funds' previous-day NAVs. Prices are end-of-day, so running
-# more often fetches the same rows again.
-5 21 * * * cd /path/to/FundPrices && python scrape_fund_price.py
-17 9 * * * cd /path/to/FundPrices && python scrape_fund_price.py
+# Mirror the schedule of scrape.yml: 22:10 UTC, after the US close. Prices are
+# end-of-day, so running more often fetches the same rows again.
+10 22 * * * cd /path/to/FundPrices && python scrape_fund_price.py
 ```
 
 ## Documentation

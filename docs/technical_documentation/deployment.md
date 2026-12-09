@@ -78,14 +78,17 @@ more often than the schedule below fetches the same rows again.
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
-| `scrape.yml` | Two scheduled runs, 21:05 and 09:17 UTC, and manual | The daily run; commits its results |
+| `scrape.yml` | One scheduled run, 22:10 UTC, and manual | The daily run; commits its results |
 | `backfill.yml` | Manual only | Rebuild of stored history |
 | `test.yml` | Every push and pull request | Tests on Python 3.10, 3.12 and 3.14 with both coverage gates; commits nothing |
 
-`scrape.yml` is the canonical source for the schedule. The 21:05 UTC run is after the
-US close all year round; the 09:17 UTC run picks up the funds' previous-day NAVs and any
-close the evening run missed. GitHub starts scheduled runs hours late, which is safe:
-latest prices never step backwards.
+`scrape.yml` is the canonical source for the schedule. The 22:10 UTC run is after the
+US close all year round; a fund's NAV, published the next morning, comes in the next
+day's run. GitHub starts scheduled runs hours late, so the owner's workstation also
+triggers the run by hand at 22:10 UTC (a systemd user timer running
+`gh workflow run scrape.yml`), which starts at once; the schedule is the fallback. A
+second run on the same day is safe: the two share a concurrency group, and latest prices
+never step backwards.
 
 The scrape commits its results even when some instruments failed, then exits non-zero so
 the failure is visible. `scrape.yml` and `backfill.yml` share a concurrency group so a

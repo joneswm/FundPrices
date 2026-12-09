@@ -346,10 +346,10 @@ Closed holdings use the same source codes but a separate file,
 
 ### GitHub Actions Requirements
 - **Test workflow**: Runs on every push/PR
-- **Scrape workflow**: two runs a day, at 21:05 UTC (after the US close all year
-  round) and 09:17 UTC (the funds' previous-day NAVs, and any close the evening run
-  missed). `.github/workflows/scrape.yml` is canonical for the schedule; GitHub starts
-  scheduled runs hours late, so each time is a "not before"
+- **Scrape workflow**: one run a day, at 22:10 UTC (after the US close all year
+  round). `.github/workflows/scrape.yml` is canonical for the schedule; GitHub starts
+  scheduled runs hours late, so the time is a "not before", and the owner's workstation
+  also triggers the run by hand at 22:10 UTC
 - **Scrape and rebuild workflows** share a concurrency group, so the two cannot push at
   the same time
 - **All tests must pass** on every push to `main`, and before any pull request is merged

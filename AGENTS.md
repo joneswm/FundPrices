@@ -297,10 +297,11 @@ archived in `docs/archive/user_stories/`.
 
 - **Test Workflow** (`test.yml`): Runs on every push/PR across Python 3.10, 3.12 and
   3.14 with both coverage gates. Commits nothing
-- **Scrape Workflow** (`scrape.yml`): two runs a day, 21:05 UTC (after the US close all
-  year round) and 09:17 UTC (the funds' previous-day NAVs, and any close a late evening
-  run missed); `scrape.yml` is canonical for the schedule. GitHub starts scheduled runs
-  hours late; latest prices never step backwards (#78). Commits its results even when
+- **Scrape Workflow** (`scrape.yml`): one run a day at 22:10 UTC (after the US close all
+  year round; a fund's NAV, published the next morning, comes in the next day's run);
+  `scrape.yml` is canonical for the schedule. GitHub starts scheduled runs hours late, so
+  the owner's workstation also triggers the run by hand at 22:10 UTC and the schedule is
+  the fallback; latest prices never step backwards (#78). Commits its results even when
   some funds failed
 - **Rebuild Workflow** (`backfill.yml`): Manual only. Shares a concurrency group with
   the scrape so the two cannot push at once

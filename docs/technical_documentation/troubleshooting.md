@@ -83,7 +83,7 @@ openssl s_client -connect markets.ft.com:443
 - HTTP 429 (Too Many Requests) or 403 (Forbidden) in a failure line
 - A source that works from your machine but not from GitHub Actions
 
-**Solutions:** wait and re-run. The two daily runs give a second attempt within hours,
+**Solutions:** wait and re-run (`gh workflow run scrape.yml`); the next daily run tries again,
 and the last known price is carried meanwhile.
 
 ### 3. Data and File Issues

@@ -942,7 +942,7 @@ FT_HISTORICAL_AJAX = (
 # FT's dated endpoint returns a provisional row for the current day that moves
 # until the evening (#84), and carries no session times to judge it by. A row
 # is stored only once the US close on its own date has passed, which the
-# 21:05 UTC run is after all year round.
+# 22:10 UTC run is after all year round.
 FT_SETTLED_ZONE = ZoneInfo("America/New_York")
 FT_SETTLED_HOUR = 16
 

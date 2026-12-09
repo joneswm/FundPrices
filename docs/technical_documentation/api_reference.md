@@ -167,7 +167,7 @@ preserved exactly.
 
 A row is stored only once `ft_row_settled()` says 16:00 New York (the US close) on its
 own date has passed (#84). FT serves a provisional row for the current day that moves
-until the evening and carries no session times to judge it by; the 21:05 UTC run is after
+until the evening and carries no session times to judge it by; the 22:10 UTC run is after
 the cut all year round. A held-back row prints a warning. The undated scraping fallback
 is not covered.
 
