@@ -23,7 +23,7 @@
 | QNTG.L | GBP | 2026-12-18 | 19.9745 | 19.2 | 0.7745 | +4.03 |
 | ISPE.L | GBP | 2026-12-18 | 7.558 | 7.42 | 0.138 | +1.86 |
 | GHYS.L | GBP | 2026-12-18 | 85.745 | 85.26 | 0.485 | +0.57 |
-| EWQX.L | GBp | 2026-12-18 | 614.05 | 604.1 | 9.95 | +1.65 |
+| EWQX.L | GBp | 2026-12-18 | 774.652 | 604.1 | 170.552 | +28.23 |
 | IUAG.L | USD | 2026-12-18 | 90.37 | 90.32 | 0.05 | +0.06 |
 | FLOS.L | GBp | 2026-12-18 | 473.325 | 473.275 | 0.05 | +0.01 |
 | 0639.HK | HKD | 2026-12-18 | 2.83 | 2.79 | 0.04 | +1.43 |
@@ -58,10 +58,10 @@ None
 
 ## Biggest movers
 
+- **EWQX.L**: +28.23%
 - **QNTG.L**: +4.03%
 - **EQGB.L**: +1.88%
 - **ISPE.L**: +1.86%
 - **WDGA.L**: +1.80%
-- **WRDG.L**: +1.73%
 
 Legend: `!` no price this run, `~` stale. Percent changes are unit-independent; absolute deltas are in the instrument's own currency.
