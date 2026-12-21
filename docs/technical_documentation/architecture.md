@@ -78,6 +78,13 @@ warning that names the offending line.
   line a bar more than `QUOTING_UNIT_FACTOR` (50) below the median is in pounds and is
   rescaled to pence first (`pence_from_pound_quoted_bars()`). The undated
   scraping fallback is not covered by these.
+- **A large move waits for a second close.** `collect_prices()` passes every fund's
+  fetched quotes through `guard_quotes()` before publishing them: a close more than
+  `PRICE_GUARD_MAX_MOVE_PCT` (20) from the last close kept before it is stored only once
+  the next close lies within the limit of it. Unlike `is_untraded_spike()` it covers the
+  newest bar, traded bars and every source; EWQX.L's newest bar of 2026-12-18, another
+  listing's price 28% above the day before, is the case it was added for. Held closes
+  are `HeldClose` rows on `ScrapeResults.held` and Attention lines in the summary.
 
 ### 2. Configuration
 

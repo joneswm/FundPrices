@@ -222,6 +222,20 @@ and decided goes to `write_results()`.
   - `.latest`: one `PriceRow` per published identifier for its `latest_<id>.price`:
     the newest quote, or the stored row when that is newer (`keep_newer_stored_row()`,
     #78), or the carried row of a failed fund, which heals an old error string
+  - `.held`: a `HeldClose` for each close `guard_quotes()` kept out. A fund whose only
+    fetched bar is held carries its stored row like a failed fund, without a failure
+
+### `PRICE_GUARD_MAX_MOVE_PCT` and `guard_quotes(fund, quotes, previous)`
+
+`PRICE_GUARD_MAX_MOVE_PCT` is `20`; `0` turns the guard off. `guard_quotes()` walks a
+fund's fetched `Quote`s oldest first and returns `(kept, held)`. A quote more than the
+limit from the last kept close (`previous`, the stored row `stored_close_before()` finds,
+for the first quote) is kept only if the next quote lies within the limit of it;
+otherwise it is a `HeldClose(fund, date, price, previous_date, previous_price, newest,
+next_date, next_price)`, `newest` being true when no later quote exists. A quote in another
+currency than the close before it is not judged. `moves_beyond_limit()` measures the move
+exactly in `Decimal`; a value that is not a number, or an old value that is not positive,
+is no move. `HeldClose.attention()` is the summary's line for it.
 
 **Result Format:**
 ```python
@@ -923,7 +937,9 @@ then `uk_cpi.csv`, then `uk_bank_rate.csv`, then the summary. Each step is isola
 exception in one is recorded on the failure list under its name (`prices: <error>`,
 `fx: <error>`, `dividends: <error>`, `uk_cpi: <error>` or `uk_bank_rate: <error>`) and
 costs the later files and the summary nothing, so the run exits non-zero only after
-everything obtainable has been written. The rebuilds, the import and the `--history` export
+everything obtainable has been written. A close the guard held back and a pay-date source
+that could not be read (`DividendResults.attention`) are no failure: `main()` hands them
+to `write_summary(..., attention=...)` as Attention lines and the run stays green. The rebuilds, the import and the `--history` export
 publish their report through `publish_report()`; a bad invocation exits 2 before any
 network call.
 

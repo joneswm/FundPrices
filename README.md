@@ -177,8 +177,8 @@ The daily run fetches each configured document once (one second apart; the iShar
   gave; it is listed in the summary's Dividends section once
 - an issuer row is never replaced by Yahoo's or by `distributions.txt`, so a day the issuer
   does not answer takes nothing away; a page that fails (network, status, or a page that
-  has changed) is reported with the other failures, never stops the run, and the
-  instrument keeps its rows
+  has changed) is a line under "Attention" in the summary, never stops the run or turns
+  it red, and the instrument keeps its rows
 
 `--backfill-dividends` also rebuilds the issuer rows from the source. The file is validated
 with `funds.txt` before any network call and a bad line fails with its line number.
@@ -296,6 +296,19 @@ No row is invented for today, and a fund with no stored history simply has no ro
 that fell back are listed on the returned results' `.failures`, marked `!` in the daily
 summary, and turn the Actions run red once everything else has been written.
 
+A red run means data is missing: a price or a rate, Yahoo's dividends, the CPI or the
+Bank Rate. A pay-date source that does not answer is a line under "Attention" in the
+summary and the run stays green, since Yahoo's rows and every stored pay date stand.
+
+#### Newest-Bar Guard
+
+A close that moves more than `PRICE_GUARD_MAX_MOVE_PCT` (20%) from the close before it is
+not stored until a later close confirms it, that is lies within 20% of it. A genuine large
+move is therefore stored a day late; another listing's price in a bar, which Yahoo
+occasionally serves as the newest bar, is never stored. Each held close is a line under
+"Attention" in the summary. For the oldest bar of the run's window the close before it is
+the stored history's; a close in another currency is not judged, and 0 turns the guard off.
+
 ### History Export
 ```bash
 # One symbol's dated closes for a date range, both ends inclusive
@@ -336,6 +349,11 @@ The Markdown summary also has a **Dividends** section listing, once per instrume
 each upcoming dividend that is new today or whose pay date or status changed (an
 estimate becoming declared), with ex-date, pay date, amount and currency. It reads
 `None` on a quiet day. The CSV summary is unchanged.
+
+Its **Attention** section lists the stale (`~`) and failed (`!`) instruments, each close
+the newest-bar guard held back, with its move and the close it was measured against, and
+each pay-date source that could not be read. It reads `None` on a quiet day; the CSV does
+not carry the last two.
 
 ### FX Rates
 
