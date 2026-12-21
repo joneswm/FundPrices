@@ -36,6 +36,9 @@ ROLLING_HISTORY_DAYS = 90
 SNAP_WINDOW_DAYS = 10
 # An untraded Yahoo bar more than 20% from both neighbours is dropped (#83)
 UNTRADED_SPIKE_RATIO = 1.2
+# A close that moves more than this percentage from the close before it is
+# held back until a later close confirms it (the newest-bar guard); 0 is off
+PRICE_GUARD_MAX_MOVE_PCT = 20
 
 
 LINE_ENDING = "\n"
@@ -158,6 +161,9 @@ class ScrapeResults(list):
     `latest` holds one row per published identifier for its
     latest_<id>.price file, which write_results writes: the newest quote, a
     newer stored row, or the carried row.
+
+    `held` holds the HeldClose of each close the newest-bar guard kept out
+    of the files; they are Attention lines, not failures.
     """
 
     def __init__(self, rows=None, failures=None, carried=None, latest=None):
@@ -165,6 +171,7 @@ class ScrapeResults(list):
         self.failures = failures or []
         self.carried = carried or []
         self.latest = latest or []
+        self.held = []
 
 
 # ===========================================================================
@@ -1235,6 +1242,123 @@ def write_latest_price_file(identifier, price, data_dir):
         f.write(price + "\n")
 
 
+class HeldClose(NamedTuple):
+    """A close the newest-bar guard kept out of the files.
+
+    `newest` is True while no later close exists to confirm it; otherwise
+    `next_date` and `next_price` are the close that did not confirm it.
+    """
+
+    fund: str
+    date: str
+    price: str
+    previous_date: str
+    previous_price: str
+    newest: bool
+    next_date: str = ""
+    next_price: str = ""
+
+    def attention(self):
+        """Return the summary's Attention line for this close."""
+        _, percent = compare_values(self.price, self.previous_price)
+        head = f"**{self.fund}**: close {self.price} of {self.date}"
+        move = f"{percent}% on {self.previous_price} of {self.previous_date}"
+        if self.newest:
+            return f"{head} held back, {move}; stored once a later close confirms it"
+        return (
+            f"{head} not stored, {move}, "
+            f"not confirmed by {self.next_price} of {self.next_date}"
+        )
+
+
+def moves_beyond_limit(new_text, old_text, limit_pct):
+    """Return True when `new_text` is more than `limit_pct` percent from `old_text`.
+
+    Exact in Decimal; a value that is not a number, or an old value that is
+    not positive, is no measure of a move and gives False.
+    """
+    try:
+        new_value = decimal.Decimal(new_text)
+        old_value = decimal.Decimal(old_text)
+    except decimal.InvalidOperation:
+        return False
+    if old_value <= 0:
+        return False
+    return abs(new_value - old_value) * 100 > old_value * decimal.Decimal(limit_pct)
+
+
+def guard_quotes(fund, quotes, previous):
+    """Hold back each close that moves beyond PRICE_GUARD_MAX_MOVE_PCT.
+
+    A close is judged against the last close kept before it (`previous`, the
+    stored history's, for the first quote) and is kept only if the move is
+    within the limit or the next quote confirms it by lying within the limit
+    of it. So the newest close of a large move waits a day, and a one-day
+    spike stays out: EWQX.L's newest bar of 2026-12-18 was another listing's
+    price, 28% above the close before it. Quotes in another currency than
+    the previous close are not judged.
+
+    Args:
+        fund: The lookup identifier, for the HeldClose
+        quotes: The fetched Quotes, oldest first
+        previous: The stored close before the first quote (anything with
+            date, price and currency), or None
+
+    Returns:
+        (the quotes to store, the HeldClose of each one held back)
+    """
+    limit = PRICE_GUARD_MAX_MOVE_PCT
+    if not limit:
+        return list(quotes), []
+
+    kept, held = [], []
+    for index, quote in enumerate(quotes):
+        if (
+            previous is not None
+            and same_currency(quote.currency, previous.currency)
+            and moves_beyond_limit(quote.price, previous.price, limit)
+        ):
+            following = quotes[index + 1] if index + 1 < len(quotes) else None
+            if following is None or moves_beyond_limit(
+                following.price, quote.price, limit
+            ):
+                log.warning(
+                    f"{fund} {quote.date}: close {quote.price} moved more than "
+                    f"{limit}% from {previous.price} of {previous.date}; held back"
+                )
+                held.append(
+                    HeldClose(
+                        fund,
+                        quote.date,
+                        quote.price,
+                        previous.date,
+                        previous.price,
+                        following is None,
+                        following.date if following else "",
+                        following.price if following else "",
+                    )
+                )
+                continue
+        kept.append(quote)
+        previous = quote
+    return kept, held
+
+
+def same_currency(currency, other):
+    """Return True unless both currencies are known and differ."""
+    return not currency or not other or currency == other
+
+
+def stored_close_before(history, identifiers, date):
+    """Return the newest stored row of any of `identifiers` dated before `date`."""
+    rows = [
+        row
+        for (fund, row_date), row in history.items()
+        if fund in identifiers and row_date < date
+    ]
+    return max(rows, key=lambda row: row.date, default=None)
+
+
 def collect_prices(funds, data_dir=None, now=None):
     """Scrape a window of dated prices for each fund and return results.
 
@@ -1256,6 +1380,7 @@ def collect_prices(funds, data_dir=None, now=None):
     start = (now.date() - datetime.timedelta(days=SNAP_WINDOW_DAYS)).isoformat()
     browser = LazyBrowser()
     stored = newest_stored_rows(data_dir)
+    history = read_price_history(os.path.join(data_dir, "prices_history.csv"))
 
     try:
         for entry in funds:
@@ -1274,20 +1399,20 @@ def collect_prices(funds, data_dir=None, now=None):
                 # for today. Record the failure once for the fund, not once
                 # per identifier.
                 results.failures.append(f"{spec.lookup_id}: {error}")
-                # A newly introduced lookup id has nothing stored yet, while
-                # an alias may carry the fund's whole history. A fund with
-                # only a .price file carries nothing: the file holds no date.
-                last_known = next(
-                    (stored[i] for i in spec.publish_ids if i in stored), None
-                )
-                if last_known is not None:
-                    for identifier in spec.publish_ids:
-                        carried = last_known._replace(fund=identifier)
-                        results.carried.append(carried)
-                        # Heal the published price file: it may still hold an
-                        # error string written before this behaviour existed.
-                        results.latest.append(carried)
+                carry_last_known(results, spec, stored)
                 continue
+
+            if quotes:
+                previous = stored_close_before(
+                    history, spec.publish_ids, quotes[0].date
+                )
+                quotes, held = guard_quotes(spec.lookup_id, quotes, previous)
+                results.held.extend(held)
+                if not quotes and held:
+                    # Nothing fetched may be stored, so the fund keeps
+                    # reporting its stored price, as a failed fund does.
+                    carry_last_known(results, spec, stored)
+                    continue
 
             for quote in quotes:
                 for identifier in spec.publish_ids:
@@ -1307,6 +1432,24 @@ def collect_prices(funds, data_dir=None, now=None):
         browser.close()
 
     return results
+
+
+def carry_last_known(results, spec, stored):
+    """Carry a fund's newest stored row into the latest files, under its date.
+
+    A newly introduced lookup id has nothing stored yet, while an alias may
+    carry the fund's whole history. A fund with only a .price file carries
+    nothing: the file holds no date.
+    """
+    last_known = next((stored[i] for i in spec.publish_ids if i in stored), None)
+    if last_known is None:
+        return
+    for identifier in spec.publish_ids:
+        carried = last_known._replace(fund=identifier)
+        results.carried.append(carried)
+        # Heal the published price file: it may still hold an error string
+        # written before this behaviour existed.
+        results.latest.append(carried)
 
 
 # ===========================================================================
@@ -2479,6 +2622,9 @@ class DividendResults(list):
     def __init__(self, rows=None, failures=None, declared=None, fetched=None):
         super().__init__(rows or [])
         self.failures = failures or []
+        # A pay-date source that could not be read: an Attention line, not a
+        # failure, since Yahoo's rows and every stored pay date stand
+        self.attention = []
         self.declared = declared or {}
         self.fetched = fetched or set()
         self.summary = []  # DividendSummaryRow, set by update_dividends
@@ -3817,7 +3963,7 @@ def update_dividends(universe, distributions, data_dir=None, today=None, sources
 
     results = collect_dividends(run, start)
     issuers = collect_issuer_tables(run, sources)
-    results.failures.extend(issuers.failures)
+    results.attention.extend(issuers.failures)
     history = read_dividend_history(run.data_dir)
     merge_dividend_rows(history, results)
     merge_dividend_rows(history, config_history_rows(run, distributions))
@@ -4692,11 +4838,15 @@ def summary_table(rows, value_label, include_currency):
     return lines
 
 
-def render_summary_markdown(price_rows, fx_rows, run_date, dividend_rows=None):
+def render_summary_markdown(
+    price_rows, fx_rows, run_date, dividend_rows=None, attention=None
+):
     """Render the day's movements for reading directly on GitHub.
 
     `dividend_rows` (DividendSummaryRow, possibly none) adds a Dividends
     section; without it the output is what it was before dividends existed.
+    `attention` holds further Attention lines, Markdown without the bullet:
+    a close the newest-bar guard held back, a pay-date source that failed.
     """
     lines = [f"# Daily Price Summary - {run_date}", ""]
 
@@ -4715,17 +4865,19 @@ def render_summary_markdown(price_rows, fx_rows, run_date, dividend_rows=None):
         lines += ["", "## Dividends", ""]
         lines += dividend_table(dividend_rows)
 
-    attention = [row for row in price_rows + fx_rows if row.stale or row.failed]
+    attention_rows = [row for row in price_rows + fx_rows if row.stale or row.failed]
     lines += ["", "## Attention", ""]
-    if attention:
-        for row in attention:
+    if attention_rows:
+        for row in attention_rows:
             reason = (
                 "no price obtained this run"
                 if row.failed
                 else (f"stale: last price {row.age_days} days ago")
             )
             lines.append(f"- **{row.name}**: {reason}")
-    else:
+    for line in attention or []:
+        lines.append(f"- {line}")
+    if not attention_rows and not attention:
         lines.append("None")
 
     movers = [
@@ -4750,11 +4902,14 @@ def render_summary_markdown(price_rows, fx_rows, run_date, dividend_rows=None):
     return "\n".join(lines) + "\n"
 
 
-def write_summary(price_rows, fx_rows, run_date, data_dir=None, dividend_rows=None):
+def write_summary(
+    price_rows, fx_rows, run_date, data_dir=None, dividend_rows=None, attention=None
+):
     """Write the daily summary as CSV and Markdown.
 
     The CSV has one row per instrument and a header consumers read, so the
-    Dividends section goes in the Markdown only.
+    Dividends section and the further `attention` lines go in the Markdown
+    only.
 
     Past summaries stay recoverable from git history and can be recomputed
     from prices_history.csv, so no dated archive is kept.
@@ -4772,7 +4927,9 @@ def write_summary(price_rows, fx_rows, run_date, data_dir=None, dividend_rows=No
         for row in price_rows + fx_rows:
             writer.writerow(row._replace(aliases=";".join(row.aliases)))
 
-    markdown = render_summary_markdown(price_rows, fx_rows, run_date, dividend_rows)
+    markdown = render_summary_markdown(
+        price_rows, fx_rows, run_date, dividend_rows, attention
+    )
     with open_for_write(
         os.path.join(data_dir, "daily_summary.md"), encoding="utf-8"
     ) as file:
@@ -5061,6 +5218,12 @@ def publish_report(report, heading):
         raise SystemExit(1)
 
 
+def attention_line(text):
+    """Render an "<identifier>: <message>" note as an Attention line."""
+    name, _, message = text.partition(": ")
+    return f"**{name}**: {message}"
+
+
 def main(argv=None, now=None):
     """Run the scraper in the mode `argv` selects (sys.argv when None).
 
@@ -5202,7 +5365,17 @@ def main(argv=None, now=None):
         fx_failures,
         run_date,
     )
-    write_summary(price_summary, fx_summary, run_date, dividend_rows=dividends.summary)
+    # A red run means prices are missing. A held-back close and a pay-date
+    # source that failed need a reader, so they are Attention lines.
+    attention = [held.attention() for held in results.held]
+    attention += [attention_line(text) for text in dividends.attention]
+    write_summary(
+        price_summary,
+        fx_summary,
+        run_date,
+        dividend_rows=dividends.summary,
+        attention=attention,
+    )
 
     if failures:
         for failure in failures:

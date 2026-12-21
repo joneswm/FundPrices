@@ -3018,6 +3018,13 @@ class TestNewestBarGuard(DataDirCase):
         )
         self.assertEqual([held.fund for held in results.held], ["0P00000YAN"])
 
+    def test_a_value_that_is_no_number_is_no_move(self):
+        """Test text the history once held, or a zero close, judges nothing."""
+        moves = scrape_fund_price.moves_beyond_limit
+        self.assertFalse(moves("N/A", "100", 20))
+        self.assertFalse(moves("130", "0", 20))
+        self.assertTrue(moves("130", "100", 20))
+
     def test_the_attention_line_names_the_close_and_its_move(self):
         """Test the summary says what was held and why."""
         held = scrape_fund_price.HeldClose(
