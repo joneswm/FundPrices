@@ -1,4 +1,4 @@
-# Daily Price Summary - 2026-12-22
+# Daily Price Summary - 2026-12-23
 
 ## Prices
 
@@ -10,7 +10,7 @@
 | LU0196696453 | USD | 2026-12-22 | 17.18 | 17.16 | 0.02 | +0.12 |
 | MU0129U00005 | USD | 2026-12-21 | 339.52 | 342.66 | -3.14 | -0.92 |
 | LU0164881194 | USD | 2026-12-22 | 315.58 | 318.51 | -2.93 | -0.92 |
-| 0P00000YAN (JFM0003373) ~ | USD | 2026-12-17 | 160.59 | 161.76 | -1.17 | -0.72 |
+| 0P00000YAN (JFM0003373) | USD | 2026-12-21 | 163.42 | 160.59 | 2.83 | +1.76 |
 | SGLN.L | GBp | 2026-12-22 | 5452 | 5504 | -52 | -0.94 |
 | DPYG.L | GBP | 2026-12-22 | 5.162 | 5.135 | 0.027 | +0.53 |
 | IDTG.L | GBP | 2026-12-22 | 2.704 | 2.708 | -0.004 | -0.15 |
@@ -54,14 +54,14 @@ None
 
 ## Attention
 
-- **0P00000YAN**: stale: last price 5 days ago
+None
 
 ## Biggest movers
 
 - **QNTG.L**: -3.63%
 - **BCHS.L**: -2.39%
+- **0P00000YAN**: +1.76%
 - **EMIM.L**: -1.55%
 - **EWQX.L**: -1.42%
-- **EQGB.L**: -1.40%
 
 Legend: `!` no price this run, `~` stale. Percent changes are unit-independent; absolute deltas are in the instrument's own currency.
