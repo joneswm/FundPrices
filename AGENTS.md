@@ -240,6 +240,20 @@ These are the invariants. The design behind them is in
 - An unsupported source code is a failure for that fund like any other
 - System continues processing even if individual funds fail, writes everything it
   obtained, and only then exits non-zero
+- **A red run means data is missing**: a price, a rate, Yahoo's dividends, the CPI or the
+  Bank Rate that could not be obtained. A close the newest-bar guard held back and a
+  pay-date source (`dividend_sources.txt`) that could not be read are lines under
+  "Attention" in `daily_summary.md`, and the run stays green
+
+### Newest-Bar Guard
+- A close more than `PRICE_GUARD_MAX_MOVE_PCT` (20) from the last close kept before it is
+  held back (`guard_quotes()`, on every source, before the rows are published under the
+  fund's identifiers); for the window's first bar that close is the stored history's
+- It is stored once a later close confirms it (lies within the limit of it); a later
+  close that does not confirm it keeps it out for good. Either way it is a `HeldClose`
+  on `ScrapeResults.held` and an Attention line. A fund whose only bar is held carries
+  its stored row into the latest files, as a failed fund does
+- A close in another currency than the one before it is not judged; 0 turns the guard off
 
 ### Retries and Last Known Price
 - Every fetch is retried up to `MAX_PRICE_ATTEMPTS` (3) via `fetch_with_retries()`

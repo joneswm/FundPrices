@@ -2873,6 +2873,261 @@ class TestLatestNeverGoesBackwards(DataDirCase):
         )
 
 
+class TestNewestBarGuard(DataDirCase):
+    """A close that moves more than the guard's limit waits for a later close.
+
+    EWQX.L's newest bar of 2026-12-18 carried 774.652 after 604.1, with zero
+    volume: another listing's price. As a middle bar #83 drops such a bar, but
+    as the newest one it was stored. A newest close that moves more than
+    PRICE_GUARD_MAX_MOVE_PCT from the close before it is now held back and
+    listed under Attention; once a later close exists it is stored if that
+    close confirms it (lies within the limit of it) and stays out if not.
+    """
+
+    def _collect(self, mock_ticker, bars, currency="USD", funds=None):
+        fake_ticker(mock_ticker, bars, currency=currency)
+        return collect_prices(funds or [("YA", "QQQ")], self.test_dir, now=RUN_NOW)
+
+    def _dates(self, results):
+        return [row.date for row in results]
+
+    @patch("scrape_fund_price.yf.Ticker")
+    def test_a_newest_close_beyond_the_limit_is_held_back(self, mock_ticker):
+        """Test a 30% rise on the newest bar is not stored."""
+        results = self._collect(
+            mock_ticker, [("2026-10-15", 100.0), ("2026-10-16", 130.0)]
+        )
+        self.assertEqual(self._dates(results), ["2026-10-15"])
+        [held] = results.held
+        self.assertEqual(
+            (held.fund, held.date, held.price, held.previous_price, held.newest),
+            ("QQQ", "2026-10-16", "130", "100", True),
+        )
+        self.assertEqual(results.failures, [])
+
+    @patch("scrape_fund_price.yf.Ticker")
+    def test_a_fall_beyond_the_limit_is_held_back_too(self, mock_ticker):
+        """Test the limit applies in both directions."""
+        results = self._collect(
+            mock_ticker, [("2026-10-15", 100.0), ("2026-10-16", 79.0)]
+        )
+        self.assertEqual(self._dates(results), ["2026-10-15"])
+        self.assertEqual(len(results.held), 1)
+
+    @patch("scrape_fund_price.yf.Ticker")
+    def test_a_move_within_the_limit_is_stored(self, mock_ticker):
+        """Test 19% either way, and exactly 20%, pass."""
+        for close in (119.0, 81.0, 120.0, 80.0):
+            with self.subTest(close=close):
+                results = self._collect(
+                    mock_ticker, [("2026-10-15", 100.0), ("2026-10-16", close)]
+                )
+                self.assertEqual(self._dates(results), ["2026-10-15", "2026-10-16"])
+                self.assertEqual(results.held, [])
+
+    @patch("scrape_fund_price.yf.Ticker")
+    def test_a_later_close_that_confirms_the_move_stores_it(self, mock_ticker):
+        """Test a real move is a day late, not lost."""
+        results = self._collect(
+            mock_ticker,
+            [("2026-10-15", 100.0), ("2026-10-16", 130.0), ("2026-10-19", 128.0)],
+        )
+        self.assertEqual(
+            self._dates(results), ["2026-10-15", "2026-10-16", "2026-10-19"]
+        )
+        self.assertEqual(results.held, [])
+
+    @patch("scrape_fund_price.yf.Ticker")
+    def test_a_later_close_that_does_not_confirm_it_keeps_it_out(self, mock_ticker):
+        """Test the EWQX.L shape: the spike stays out, the next close is stored."""
+        results = self._collect(
+            mock_ticker,
+            [("2026-10-15", 604.1), ("2026-10-16", 774.652), ("2026-10-19", 615.881)],
+            currency="GBp",
+            funds=[("YA", "EWQX.L")],
+        )
+        self.assertEqual(self._dates(results), ["2026-10-15", "2026-10-19"])
+        [held] = results.held
+        self.assertEqual((held.date, held.newest), ("2026-10-16", False))
+        self.assertEqual((held.next_date, held.next_price), ("2026-10-19", "615.881"))
+
+    @patch("scrape_fund_price.yf.Ticker")
+    def test_the_first_bar_is_judged_against_the_stored_close(self, mock_ticker):
+        """Test the window's oldest bar has the stored history before it."""
+        self.write_csv(
+            "prices_history.csv",
+            PriceRow.HEADER,
+            [["QQQ", "2026-10-08", "100", "USD"]],
+        )
+        results = self._collect(mock_ticker, [("2026-10-16", 130.0)])
+        self.assertEqual(list(results), [])
+        [held] = results.held
+        self.assertEqual(
+            (held.previous_date, held.previous_price), ("2026-10-08", "100")
+        )
+
+    @patch("scrape_fund_price.yf.Ticker")
+    def test_a_fund_whose_only_bar_is_held_keeps_its_last_price(self, mock_ticker):
+        """Test the latest files carry the stored row rather than drop the fund."""
+        stored = ["QQQ", "2026-10-08", "100", "USD"]
+        self.write_csv("prices_history.csv", PriceRow.HEADER, [stored])
+        results = self._collect(mock_ticker, [("2026-10-16", 130.0)])
+        write_results(results, self.test_dir, now=RUN_NOW)
+        self.assertEqual(self.read_rows("latest_prices.csv"), [stored])
+        self.assertEqual(self.read_text("latest_QQQ.price"), "100\n")
+        self.assertEqual(self.read_rows("prices_history.csv"), [stored])
+
+    @patch("scrape_fund_price.yf.Ticker")
+    def test_the_price_file_follows_the_newest_stored_close(self, mock_ticker):
+        """Test latest_<id>.price is written from the close before the held one."""
+        results = self._collect(
+            mock_ticker, [("2026-10-15", 100.0), ("2026-10-16", 130.0)]
+        )
+        write_results(results, self.test_dir, now=RUN_NOW)
+        self.assertEqual(self.read_text("latest_QQQ.price"), "100\n")
+
+    @patch("scrape_fund_price.yf.Ticker")
+    def test_a_change_of_currency_is_not_judged(self, mock_ticker):
+        """Test a stored row in another currency is no measure of a move."""
+        self.write_csv(
+            "prices_history.csv",
+            PriceRow.HEADER,
+            [["QQQ", "2026-10-08", "1", "GBP"]],
+        )
+        results = self._collect(mock_ticker, [("2026-10-16", 130.0)])
+        self.assertEqual(self._dates(results), ["2026-10-16"])
+
+    @patch("scrape_fund_price.yf.Ticker")
+    def test_a_limit_of_zero_turns_the_guard_off(self, mock_ticker):
+        """Test PRICE_GUARD_MAX_MOVE_PCT = 0 stores every close."""
+        with patch.object(scrape_fund_price, "PRICE_GUARD_MAX_MOVE_PCT", 0):
+            results = self._collect(
+                mock_ticker, [("2026-10-15", 100.0), ("2026-10-16", 130.0)]
+            )
+        self.assertEqual(self._dates(results), ["2026-10-15", "2026-10-16"])
+
+    @patch("scrape_fund_price.yf.Ticker")
+    def test_every_identifier_of_an_aliased_fund_is_held_alike(self, mock_ticker):
+        """Test the guard runs once per fetch, before the rows are published."""
+        fake_ticker(mock_ticker, [("2026-10-15", 100.0), ("2026-10-16", 130.0)])
+        spec = FundSpec("YA", "0P00000YAN", ("JFM0003373",))
+        results = collect_prices([spec], self.test_dir, now=RUN_NOW)
+        self.assertEqual(
+            sorted((row.fund, row.date) for row in results),
+            [("0P00000YAN", "2026-10-15"), ("JFM0003373", "2026-10-15")],
+        )
+        self.assertEqual([held.fund for held in results.held], ["0P00000YAN"])
+
+    def test_a_value_that_is_no_number_is_no_move(self):
+        """Test text the history once held, or a zero close, judges nothing."""
+        moves = scrape_fund_price.moves_beyond_limit
+        self.assertFalse(moves("N/A", "100", 20))
+        self.assertFalse(moves("130", "0", 20))
+        self.assertTrue(moves("130", "100", 20))
+
+    def test_the_attention_line_names_the_close_and_its_move(self):
+        """Test the summary says what was held and why."""
+        held = scrape_fund_price.HeldClose(
+            "EWQX.L", "2026-12-18", "774.652", "2026-12-17", "604.1", True
+        )
+        self.assertEqual(
+            held.attention(),
+            "**EWQX.L**: close 774.652 of 2026-12-18 held back, +28.23% on "
+            "604.1 of 2026-12-17; stored once a later close confirms it",
+        )
+        unconfirmed = held._replace(
+            newest=False, next_date="2026-12-21", next_price="615.881"
+        )
+        self.assertEqual(
+            unconfirmed.attention(),
+            "**EWQX.L**: close 774.652 of 2026-12-18 not stored, +28.23% on "
+            "604.1 of 2026-12-17, not confirmed by 615.881 of 2026-12-21",
+        )
+
+
+class TestAttentionLines(DataDirCase):
+    """Test lines that need a reader but are no missing price (#83, pay dates)."""
+
+    def _rows(self):
+        return build_price_summary(
+            [["QQQ", "2026-09-17", "700", "USD"], ["QQQ", "2026-09-18", "714", "USD"]],
+            [FundSpec("YA", "QQQ", ())],
+            [],
+            "2026-09-18",
+        )
+
+    def test_the_lines_are_listed_under_attention(self):
+        """Test the section lists them instead of None."""
+        text = render_summary_markdown(
+            self._rows(), [], "2026-09-18", attention=["**QQQ**: something"]
+        )
+        section = text.split("## Attention")[1].split("## Biggest movers")[0]
+        self.assertIn("- **QQQ**: something", section)
+        self.assertNotIn("None", section)
+
+    def test_write_summary_passes_them_to_the_markdown(self):
+        """Test the file and the job summary carry the lines."""
+        write_summary(
+            self._rows(), [], "2026-09-18", self.test_dir, attention=["**QQQ**: x"]
+        )
+        self.assertIn("- **QQQ**: x", self.read_text("daily_summary.md"))
+
+    def test_the_csv_is_unchanged_by_them(self):
+        """Test the CSV keeps its header and one row per instrument."""
+        write_summary(
+            self._rows(), [], "2026-09-18", self.test_dir, attention=["**QQQ**: x"]
+        )
+        self.assertEqual(len(self.read_rows("daily_summary.csv")), 1)
+
+
+class TestWhatRedMeans(DataDirCase):
+    """A red run means prices are missing; the rest is an Attention line."""
+
+    def _run(self, prices=None, dividends=None):
+        with daily_run_stubs(
+            specs=[FundSpec("YA", "QQQ")],
+            collect_prices=prices if prices is not None else ScrapeResults(),
+            update_dividends=(
+                dividends
+                if dividends is not None
+                else scrape_fund_price.DividendResults()
+            ),
+        ) as stubs:
+            self.summary = stubs["write_summary"]
+            main([])
+
+    def _attention(self):
+        return self.summary.call_args.kwargs["attention"]
+
+    def test_a_held_close_is_listed_and_the_run_is_green(self):
+        """Test a held-back close does not fail the run."""
+        held = scrape_fund_price.HeldClose(
+            "QQQ", "2026-10-16", "130", "2026-10-15", "100", True
+        )
+        results = ScrapeResults()
+        results.held.append(held)
+        self._run(prices=results)
+        self.assertEqual(self._attention(), [held.attention()])
+
+    def test_a_failed_pay_date_source_is_listed_and_the_run_is_green(self):
+        """Test a pay-date page that will not answer is no missing price."""
+        dividends = scrape_fund_price.DividendResults()
+        dividends.attention.append("QQQ: pay dates: HTTP 406")
+        self._run(dividends=dividends)
+        self.assertEqual(self._attention(), ["**QQQ**: pay dates: HTTP 406"])
+
+    def test_a_missing_price_is_still_red(self):
+        """Test a fund that could not be fetched fails the run."""
+        with self.assertRaises(SystemExit) as error:
+            self._run(prices=ScrapeResults(failures=["QQQ: down"]))
+        self.assertEqual(error.exception.code, 1)
+
+    def test_a_clean_run_has_no_attention_lines(self):
+        """Test the summary is given an empty list."""
+        self._run()
+        self.assertEqual(self._attention(), [])
+
+
 class TestTypedPriceRows(DataDirCase):
     """Test the price files' rows are PriceRow NamedTuples (#120)."""
 
@@ -8387,7 +8642,8 @@ class TestDailyIssuerDates(IssuerRunCase):
                 "FLOS.L": [self.EVENT("2026-05-21", "0.0991", "GBP")],
             },
         )
-        self.assertEqual(results.failures, ["IGLS.L: pay dates: boom"])
+        self.assertEqual(results.attention, ["IGLS.L: pay dates: boom"])
+        self.assertEqual(results.failures, [])
         self.assertEqual(self.fetched.count("251804"), 3)
         self.assertEqual(
             {(row[0], row[2]) for row in self.read_rows("dividends_history.csv")},
@@ -8402,7 +8658,7 @@ class TestDailyIssuerDates(IssuerRunCase):
             {"251804": ValueError("iShares product 251804: no distributions table")},
         )
         self.assertEqual(
-            results.failures,
+            results.attention,
             ["IGLS.L: pay dates: iShares product 251804: no distributions table"],
         )
 
@@ -8688,8 +8944,8 @@ class TestPayDateSourcesInTheRun(IssuerRunCase):
                 "KNSL": [self.EVENT("2026-08-28", "0.25", "USD")],
             },
         )
-        self.assertEqual(len(results.failures), 1)
-        self.assertIn("KNSL: pay dates: Q4: changed", results.failures[0])
+        self.assertEqual(results.failures, [])
+        self.assertEqual(results.attention, ["KNSL: pay dates: Q4: changed"])
         by_fund = {r[0]: r for r in self.read_rows("dividends_history.csv")}
         self.assertEqual(by_fund["QQQ"][2], "2026-10-08")
         self.assertEqual(by_fund["KNSL"][2:], ["", "0.25", "USD", "YA"])
