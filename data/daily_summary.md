@@ -1,4 +1,4 @@
-# Daily Price Summary - 2026-12-24
+# Daily Price Summary - 2026-12-25
 
 ## Prices
 
@@ -9,8 +9,8 @@
 | GB00B1FXTF86 | GBP | 2026-12-24 | 7.94 | 8.06 | -0.12 | -1.49 |
 | LU0196696453 | USD | 2026-12-23 | 17.29 | 17.18 | 0.11 | +0.64 |
 | MU0129U00005 | USD | 2026-12-23 | 337.13 | 336.16 | 0.97 | +0.29 |
-| LU0164881194 | USD | 2026-12-23 | 316.49 | 315.58 | 0.91 | +0.29 |
-| 0P00000YAN (JFM0003373) | USD | 2026-12-22 | 164.08 | 163.42 | 0.66 | +0.40 |
+| LU0164881194 | USD | 2026-12-24 | 313.49 | 316.49 | -3 | -0.95 |
+| 0P00000YAN (JFM0003373) | USD | 2026-12-23 | 164.48 | 164.08 | 0.4 | +0.24 |
 | SGLN.L | GBp | 2026-12-24 | 5519 | 5458 | 61 | +1.12 |
 | DPYG.L | GBP | 2026-12-24 | 5.226 | 5.194 | 0.032 | +0.62 |
 | IDTG.L | GBP | 2026-12-24 | 2.6985 | 2.6955 | 0.003 | +0.11 |
@@ -54,6 +54,7 @@ None
 
 ## Attention
 
+- **QQQ**: pay dates: 406 Client Error: Not Acceptable for url: https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/46090E103/distribution?idType=cusip&productType=ETF
 - **0639.HK**: pay dates: 403 Client Error: Forbidden for url: https://www.etnet.com.hk/www/eng/stocks/realtime/quote_dividend.php?code=639
 
 ## Biggest movers
