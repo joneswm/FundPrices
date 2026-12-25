@@ -43,10 +43,10 @@
 
 | Name | Rate date | New | Old | Delta | % Delta |
 |---|---|---|---|---|---|
-| NZDGBP | 2026-12-24 | 0.421000 | 0.421200 | -0.000200 | -0.05 |
-| SGDGBP | 2026-12-24 | 0.601800 | 0.602320 | -0.000520 | -0.09 |
-| USDGBP | 2026-12-24 | 0.781760 | 0.784090 | -0.002330 | -0.30 |
-| HKDGBP | 2026-12-24 | 0.099700 | 0.100020 | -0.000320 | -0.32 |
+| NZDGBP | 2026-12-25 | 0.421200 | 0.421000 | 0.000200 | +0.05 |
+| SGDGBP | 2026-12-25 | 0.601380 | 0.601800 | -0.000420 | -0.07 |
+| USDGBP | 2026-12-25 | 0.781760 | 0.781760 | 0.000000 | +0.00 |
+| HKDGBP | 2026-12-25 | 0.099630 | 0.099700 | -0.000070 | -0.07 |
 
 ## Dividends
 
@@ -54,7 +54,6 @@ None
 
 ## Attention
 
-- **QQQ**: pay dates: 406 Client Error: Not Acceptable for url: https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/46090E103/distribution?idType=cusip&productType=ETF
 - **0639.HK**: pay dates: 403 Client Error: Forbidden for url: https://www.etnet.com.hk/www/eng/stocks/realtime/quote_dividend.php?code=639
 
 ## Biggest movers
