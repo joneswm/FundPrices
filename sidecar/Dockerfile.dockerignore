@@ -1,0 +1,5 @@
+# The build is given what the Dockerfile copies and nothing else.
+*
+!scrape_fund_price.py
+!sidecar/requirements.lock
+!sidecar/sidecar.py
