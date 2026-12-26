@@ -71,6 +71,9 @@ python scrape_fund_price.py --import-closed
 python scrape_fund_price.py --backfill-dividends
 ```
 
+To run it in a container that another program asks for prices, see
+[`sidecar/README.md`](../../sidecar/README.md).
+
 Prices are end-of-day and history is keyed on the source's own price date, so running
 more often than the schedule below fetches the same rows again.
 

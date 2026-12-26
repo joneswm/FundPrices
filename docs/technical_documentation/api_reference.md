@@ -183,7 +183,8 @@ Returns dated quotes for one fund from its configured source: `YA` via
 `fetch_yahoo_quotes()`, `IV` via `fetch_investing_quotes()`, and `FT` via
 `fetch_ft_quotes()`, falling back from FT's endpoint to scraping when needed. The scraped
 page shows only the current price, so a fallback quote carries `now`'s date and an empty
-currency. Any other code raises `ValueError`.
+currency. Without a `browser` there is no fallback and FT's error is raised. Any other code
+raises `ValueError`.
 
 `start` and `end` are **inclusive** for every source (#120); `end=None` means up to the
 newest price. Yahoo's daily bars treat their end as exclusive, so the dispatch asks Yahoo
@@ -194,9 +195,9 @@ is over.
 ### `LazyBrowser`
 
 Starts Playwright on first use, so a configuration that needs no scraping never
-launches Chromium. `page()` returns a live page; `close()` is safe if unused.
+launches Chromium or imports Playwright. `page()` returns a live page; `close()` is safe if unused.
 
-### `collect_prices(funds, data_dir=None, now=None)`
+### `collect_prices(funds, data_dir=None, now=None, use_browser=True)`
 
 Main function to scrape prices for a list of funds. Playwright starts only if an FT
 fetch falls back to scraping (see `LazyBrowser`). Writes no file (#120): what it fetched
@@ -210,6 +211,7 @@ and decided goes to `write_results()`.
   and the fallback for a failed fund (`DATA_DIR` at call time when `None`); only read
 - `now` (datetime, optional): Aware time the `SNAP_WINDOW_DAYS` window runs back from
   and sessions are judged by; `None` for the current time
+- `use_browser` (bool): `False` turns off the FT scraping fallback (`--no-browser`)
 
 **Returns:**
 - `ScrapeResults`: a `list` subclass of `PriceRow`, one per dated quote and published
@@ -330,6 +332,11 @@ An error message when more than one of `--backfill`, `--import-closed`,
 first and exits 2, so no combination runs whichever mode it would dispatch first. The
 per-mode validators below no longer check combinations.
 
+### `validate_daily_options(args)`
+
+An error message when `--data-dir` or `--no-browser` is given with a mode other than the daily
+run, or `--data-dir` is empty, else `None`. `main()` exits 2 on it.
+
 ### `validate_iso_date(value, flag)` and `validate_start_date(value, flag="--from", now=None)`
 
 `validate_iso_date` returns `Invalid <flag> date format. Use YYYY-MM-DD` for anything but a
@@ -347,7 +354,14 @@ Parses the command line:
 - `--import-closed`
 - `--backfill-dividends` with an optional `--from YYYY-MM-DD`
 
-With none of these, the daily run executes. `args=None` reads `sys.argv`; pass a list
+With none of these, the daily run executes, with two options of its own:
+
+- `--data-dir DIR`: read and write `DIR` in place of `data/`. The configuration files are still
+  read from the working directory
+- `--no-browser`: no FT scraping fallback, so Playwright is not needed; a fund FT's dated endpoint
+  fails for is a failure and keeps its stored price
+
+`args=None` reads `sys.argv`; pass a list
 in tests. Parsing does not reject combinations: `main()` checks a rebuild with
 `validate_backfill_args()` or `validate_dividend_backfill_args()` and an export with
 `validate_history_args()`.
@@ -798,7 +812,9 @@ Writes `latest_<fund_id>.price`.
 
 Every output file goes through these. They force LF line endings on every platform:
 `csv.writer` defaults to CRLF everywhere and Windows text mode translates LF to CRLF,
-which once made a four-row update show as 3,906 changed lines.
+which once made a four-row update show as 3,906 changed lines. `open_for_write` is a context
+manager: the text goes to `<path>.tmp`, renamed over `path` when the block ends, so a reader
+sees the old file or the new one; a block that raises leaves the old file.
 
 ### `read_keyed_csv(path, header, key, row=list)` and `write_sorted_csv(path, header, rows, key)`
 

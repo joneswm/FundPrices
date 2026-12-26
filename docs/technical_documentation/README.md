@@ -30,6 +30,7 @@ or at the owner rather than repeating it, so a change is made once and cannot dr
 | Source codes (`YA`, `FT`, `IV`, `GF`) and run modes | [`architecture.md`](architecture.md) |
 | Command-line options and the functions behind them | [`api_reference.md`](api_reference.md) |
 | Data file formats (`data/*.csv`, `.price`, the summary) | [`README.md`](../../README.md), Output Files |
+| Running the scraper beside a consumer; the format of `request.json` and `status.json` | [`sidecar/README.md`](../../sidecar/README.md) |
 | Invariants: latest never goes backwards (#78), no intraday price (#84), FX rate is the New York close (#80), history keyed on `(Fund, Date)` | [`AGENTS.md`](../../AGENTS.md), Important Implementation Details, with the design in [`architecture.md`](architecture.md) |
 | Process: TDD, coverage gates, commit format, direct-to-`main` | [`constitution.md`](../../constitution.md) |
 | Status: what is done, what remains | [GitHub Issues](https://github.com/joneswm/FundPrices/issues) for open work and [`specs/README.md`](../../specs/README.md) for what each spec delivered; `docs/user_stories/implementation_status.md` is frozen |

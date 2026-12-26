@@ -40,7 +40,7 @@ python -m unittest test_scrape_fund_price.TestFundPriceScraper.test_write_result
 # Tests that hit the live sources (they skip a source that is down)
 ./run_tests.sh live
 
-# Coverage, with both gates (90% overall, 95% for scrape_fund_price.py)
+# Coverage, with both gates (90% overall, 95% for each module)
 ./run_tests.sh coverage
 ```
 
@@ -97,6 +97,7 @@ edit it by hand and do not regenerate it from an installed environment.
 FundPrices/
 ├── scrape_fund_price.py        # The whole application, in one module
 ├── test_scrape_fund_price.py   # Test suite (unittest)
+├── sidecar/                    # The scraper in a container beside a consumer, with its tests
 ├── requirements.txt            # Dependencies
 ├── funds.txt                   # Instruments priced by the daily run
 ├── fx_pairs.txt                # FX pairs to snap
