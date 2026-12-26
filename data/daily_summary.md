@@ -54,7 +54,7 @@ None
 
 ## Attention
 
-None
+- **0639.HK**: pay dates: 403 Client Error: Forbidden for url: https://www.etnet.com.hk/www/eng/stocks/realtime/quote_dividend.php?code=639
 
 ## Biggest movers
 
