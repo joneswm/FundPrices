@@ -4,7 +4,8 @@
 Python application that collects dated fund, ETF and stock prices and end-of-day FX rates
 (Yahoo Finance API, Financial Times and investing.com over HTTP; only the FT fetch falls
 back to Playwright scraping), stores them as CSV in this repository, and publishes a daily
-price-change summary. The whole application is one module, `scrape_fund_price.py`.
+price-change summary. The whole application is one module, `scrape_fund_price.py`;
+`sidecar/` is a container that runs it for another program.
 
 This file holds what an agent needs to work here: the commands, the invariants, the staging
 rules and the configuration grammar. Features, file formats and the rest are stated once
@@ -36,7 +37,7 @@ Point at it rather than copying from it.
 - `./run_tests.sh live` - also the tests that hit live sources; they run only when the
   environment variable `FUNDPRICES_LIVE` is set, and skip when a source is down
 - `./run_tests.sh coverage` - the mocked suite with both coverage gates from `.coveragerc`
-  (90% overall, 95% on `scrape_fund_price.py`); `make test-coverage` is the same report
+  (90% overall, 95% on `scrape_fund_price.py` and on `sidecar/sidecar.py`); `make test-coverage` is the same report
 - `./run_tests.sh all` - everything, live tests included
 
 ### Rebuilding History
@@ -59,6 +60,8 @@ Point at it rather than copying from it.
 
 ### Running the Scraper
 - `python scrape_fund_price.py` - run the daily collection once
+- `--data-dir DIR` keeps a daily run in another directory and `--no-browser` turns off its
+  FT scraping fallback; neither is for the other modes
 - Results are saved to `data/latest_prices.csv`, `data/prices_history.csv` and
   `data/prices_history_90_days.csv` (rolling 90-calendar-day window, currently priced
   funds only), plus one `data/latest_<identifier>.price` file per fund, the FX files
@@ -87,6 +90,8 @@ Point at it rather than copying from it.
 ### Key Files
 - `scrape_fund_price.py` - The whole application, in one module
 - `test_scrape_fund_price.py` - The test suite
+- `sidecar/` - The scraper in a container beside a consumer (SPEC-015): the loop, its
+  tests, the Dockerfile, the hash lock. Its README owns the request and status formats
 - `funds.txt` - Instruments priced by the daily run
 - `fx_pairs.txt` - FX pairs snapped by the daily run
 - `closed_holdings.txt` - Instruments imported once and never fetched again
@@ -207,6 +212,11 @@ Dividends.
 These are the invariants. The design behind them is in
 `docs/technical_documentation/architecture.md`.
 
+### Files Are Replaced Whole
+- Every output file goes through `open_for_write()`, which writes `<file>.tmp` and renames
+  it, so a reader never sees part of a file. A new output file goes through it too, and is
+  added to `DATA_FILES` in `sidecar/sidecar.py` (a test compares that list with `data/`)
+
 ### Duplicate Prevention
 - History is keyed on `(Fund, Date)`, where the date is the one the **source** reports
 - An incoming row replaces the stored row with the same key, so corrections apply and
@@ -266,7 +276,8 @@ These are the invariants. The design behind them is in
 - **This already exists - do not reimplement retry logic**
 
 ### Test Coverage
-- Both gates are enforced in CI: 90% overall and 95% on `scrape_fund_price.py`
+- Both gates are enforced in CI: 90% overall and 95% on each of `scrape_fund_price.py` and
+  `sidecar/sidecar.py`
   (constitution section 2). Run `make test-coverage` for the current figures
 - The default run is mocked and needs no network; the live-source tests run only with
   `FUNDPRICES_LIVE` set and skip when a source is down

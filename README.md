@@ -283,6 +283,10 @@ intermittent gap in a source cannot delete real trading days.
 # Run once to scrape current prices from configured funds
 python scrape_fund_price.py
 
+# The same, read and written in another directory, and without the browser
+# fallback, so Playwright is not needed
+python scrape_fund_price.py --no-browser --data-dir /path/to/dir
+
 # Run the mocked test suite
 ./run_tests.sh unit
 ```
@@ -505,6 +509,11 @@ The project includes automated execution via GitHub Actions:
 10 22 * * * cd /path/to/FundPrices && python scrape_fund_price.py
 ```
 
+### Beside a Consumer
+
+`sidecar/` builds a container that runs the scraper when another program asks for it and
+publishes the files in a directory: [`sidecar/README.md`](sidecar/README.md).
+
 ## Documentation
 
 ### Core Documentation
@@ -548,10 +557,11 @@ The project includes automated execution via GitHub Actions:
 ./run_tests.sh all        # everything, live tests included
 ```
 
-`python test_scrape_fund_price.py` runs the mocked suite directly. The live-source tests run
+`python test_scrape_fund_price.py` and `python sidecar/test_sidecar.py` run the mocked suites
+directly. The live-source tests run
 only when the environment variable `FUNDPRICES_LIVE` is set (`./run_tests.sh live` sets it),
-and skip when a source is down. The coverage gates, 90% overall and 95% on
-`scrape_fund_price.py`, live in `.coveragerc` and are enforced in CI.
+and skip when a source is down. The coverage gates, 90% overall and 95% on each of
+`scrape_fund_price.py` and `sidecar/sidecar.py`, live in `.coveragerc` and are enforced in CI.
 
 The test suite includes:
 - Unit tests for all functions, with external dependencies mocked

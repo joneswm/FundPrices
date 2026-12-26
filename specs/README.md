@@ -9,8 +9,13 @@ This directory contains all Spec Kit specifications for the FundPrices project.
 ## Specifications
 
 Every spec below is complete and merged to `main`. `plan.md` and `tasks.md` are optional
-for a small spec: SPEC-012, SPEC-013 and SPEC-014 have only a `spec.md`, which carries
+for a small spec: SPEC-012 to SPEC-015 have only a `spec.md`, which carries
 the plan.
+
+### SPEC-015: Running the Scraper Beside a Consumer
+**Status**: ✅ Complete
+**Location**: [015-sidecar/](015-sidecar/)
+**Description**: `--no-browser` and `--data-dir` for the daily run, and `sidecar/`, a container that runs it when another program asks and publishes the files in a directory.
 
 ### SPEC-014: Bank Rate Published Monthly
 **Status**: ✅ Complete

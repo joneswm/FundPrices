@@ -29,6 +29,9 @@ One entry point, five modes, selected by command-line flags:
 | Dividend rebuild | `--backfill-dividends [--from DATE]` | `funds.txt`, `distributions.txt`, `dividend_sources.txt` | the dividend files only |
 | Ad-hoc export | `--history SYMBOL --start DATE` | nothing | `history_<SYMBOL>_<START>_<END>.csv` |
 
+The daily run takes two options: `--data-dir DIR` reads and writes `DIR` in place of `data/`, and
+`--no-browser` leaves out the FT scraping fallback, so Playwright need not be installed.
+
 ## Components
 
 ### 1. Source handlers
@@ -193,6 +196,8 @@ them.)
   that drops a needed library.
 - The closed-holding import has no workflow. It is a one-off, run locally and
   committed.
+- `sidecar/` runs the daily run outside GitHub, for a program that asks for it, and commits
+  nothing: [`sidecar/README.md`](../../sidecar/README.md).
 
 ## Data flow: daily run
 
