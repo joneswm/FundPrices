@@ -87,13 +87,15 @@ jobs:
       # .coveragerc, applied by the report.
       run: |
         coverage run test_scrape_fund_price.py
+        coverage run --append sidecar/test_sidecar.py
         coverage report -m
 
-    - name: Check scrape_fund_price.py coverage
-      # Gate 2 (95% on the application module alone, constitution section 2)
-      # is main_fail_under in .coveragerc. coverage.py has one fail_under, so
-      # it is applied as a second report of the same saved data; the combined
-      # figure can mask a gap here because the test file scores higher.
+    - name: Check each module's own coverage
+      # Gate 2 (95% on scrape_fund_price.py and on sidecar/sidecar.py alone,
+      # constitution section 2) is main_fail_under in .coveragerc. coverage.py
+      # has one fail_under, so it is applied as a report of each module from
+      # the same saved data; the combined figure can mask a gap here because
+      # the test files score higher.
       run: |
         threshold=$(python - <<'PY'
         import configparser
@@ -102,7 +104,9 @@ jobs:
         print(config["fundprices"]["main_fail_under"])
         PY
         )
-        coverage report --include=scrape_fund_price.py --fail-under="$threshold"
+        for module in scrape_fund_price.py sidecar/sidecar.py; do
+          coverage report --include="$module" --fail-under="$threshold"
+        done
 
     - name: Run the live tests
       # The two classes that hit FT, Yahoo, investing.com and Playwright, once

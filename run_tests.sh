@@ -29,6 +29,7 @@ case "${1:-unit}" in
     unit)
         echo "Unit tests: mocked suite, live classes skipped"
         env -u FUNDPRICES_LIVE python test_scrape_fund_price.py
+        python sidecar/test_sidecar.py
         ;;
     live)
         echo "Live tests: FT, Yahoo, investing.com and Playwright"
@@ -48,15 +49,19 @@ print(config["fundprices"]["main_fail_under"])
 PY
 )
         env -u FUNDPRICES_LIVE python -m coverage run test_scrape_fund_price.py
+        python -m coverage run --append sidecar/test_sidecar.py
         python -m coverage report -m
-        python -m coverage report --include=scrape_fund_price.py \
-            --fail-under="$main_fail_under"
+        for module in scrape_fund_price.py sidecar/sidecar.py; do
+            python -m coverage report --include="$module" \
+                --fail-under="$main_fail_under"
+        done
         python -m coverage html
         echo "HTML report in htmlcov/"
         ;;
     all)
         echo "All tests, live classes included"
         FUNDPRICES_LIVE=1 python test_scrape_fund_price.py
+        python sidecar/test_sidecar.py
         ;;
     *)
         echo "usage: $0 [unit|live|coverage|all]" >&2
