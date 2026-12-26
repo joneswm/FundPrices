@@ -1,4 +1,5 @@
 import argparse
+import contextlib
 import csv
 import datetime
 import decimal
@@ -21,7 +22,6 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import requests
 import yfinance as yf
-from playwright.sync_api import sync_playwright
 
 # Warnings go to this logger; the command line sends them to stderr as
 # "WARNING: <message>". Reports and the summary are printed to stdout.
@@ -59,15 +59,28 @@ def utc_now(now=None):
 # ===========================================================================
 
 
+@contextlib.contextmanager
 def open_for_write(path, **kwargs):
     """Open a file for writing with LF line endings on every platform.
+
+    The text goes to a temporary file beside `path`, renamed over it when the
+    block ends, so a reader sees the old file or the new one and never part
+    of either. A block that raises leaves the old file as it was.
 
     Text mode would otherwise translate to CRLF on Windows. Combined with
     git's autocrlf normalising to LF on staging while a Linux runner stores
     CRLF as-is, that made every data file flip on each handover between a
     local commit and a scheduled run.
     """
-    return open(path, "w", newline=LINE_ENDING, **kwargs)
+    temporary = f"{path}.tmp"
+    try:
+        with open(temporary, "w", newline=LINE_ENDING, **kwargs) as file:
+            yield file
+        os.replace(temporary, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(temporary)
+        raise
 
 
 def csv_writer(file):
@@ -1058,6 +1071,8 @@ class LazyBrowser:
 
     Most sources are now plain HTTP, so launching Chromium up front wastes
     seconds on every run. The browser starts on first use and is reused.
+    Playwright is imported then too, so a run that never scrapes does not
+    need it installed.
     """
 
     def __init__(self):
@@ -1067,6 +1082,8 @@ class LazyBrowser:
 
     def page(self):
         if self._page is None:
+            from playwright.sync_api import sync_playwright
+
             self._context_manager = sync_playwright()
             playwright = self._context_manager.__enter__()
             self._browser = playwright.chromium.launch(headless=True)
@@ -1196,7 +1213,8 @@ def scrape_fund_quotes(source, lookup_id, start, end=None, browser=None, now=Non
 
     YA, FT and IV use dated HTTP routes. An FT failure falls back to scraping
     its summary page rather than losing the fund; that page shows only the
-    current price, so the quote carries now's date and no currency. `now`
+    current price, so the quote carries now's date and no currency. Without a
+    `browser` there is no fallback and the FT error is raised. `now`
     (default: the current time) is handed to the fetchers, which judge by it
     whether a session or a day is over.
 
@@ -1219,6 +1237,8 @@ def scrape_fund_quotes(source, lookup_id, start, end=None, browser=None, now=Non
             return fetch_ft_quotes(lookup_id, start, end, now=now)
         except Exception as error:
             log.warning(f"FT historical lookup failed for {lookup_id}: {error}")
+            if browser is None:
+                raise
         price = scrape_price_with_common_settings(
             browser.page(), FT_SUMMARY_PAGE.format(isin=lookup_id), FT_SUMMARY_SELECTOR
         )
@@ -1359,7 +1379,7 @@ def stored_close_before(history, identifiers, date):
     return max(rows, key=lambda row: row.date, default=None)
 
 
-def collect_prices(funds, data_dir=None, now=None):
+def collect_prices(funds, data_dir=None, now=None, use_browser=True):
     """Scrape a window of dated prices for each fund and return results.
 
     Writes nothing: the rows, the carried rows and the rows for each
@@ -1371,6 +1391,7 @@ def collect_prices(funds, data_dir=None, now=None):
             and the fallback for a failed fund (default: DATA_DIR)
         now: Aware datetime the window runs back from and sessions are
             judged by (default: the current time)
+        use_browser: False turns off the FT scraping fallback (--no-browser)
     """
     if data_dir is None:
         data_dir = DATA_DIR
@@ -1378,7 +1399,7 @@ def collect_prices(funds, data_dir=None, now=None):
 
     results = ScrapeResults()
     start = (now.date() - datetime.timedelta(days=SNAP_WINDOW_DAYS)).isoformat()
-    browser = LazyBrowser()
+    browser = LazyBrowser() if use_browser else None
     stored = newest_stored_rows(data_dir)
     history = read_price_history(os.path.join(data_dir, "prices_history.csv"))
 
@@ -1429,7 +1450,8 @@ def collect_prices(funds, data_dir=None, now=None):
                         )
                     )
     finally:
-        browser.close()
+        if browser is not None:
+            browser.close()
 
     return results
 
@@ -4996,6 +5018,24 @@ def validate_one_mode(args):
     return None
 
 
+def validate_daily_options(args):
+    """Return an error message for a misused daily-run option, else None.
+
+    A rebuild, an import or an export takes neither option: it would be
+    ignored there, so it is refused.
+    """
+    given = []
+    if args.no_browser:
+        given.append("--no-browser")
+    if args.data_dir is not None:
+        given.append("--data-dir")
+    if given and any(getattr(args, name) for _, name in MODE_FLAGS):
+        return f"{' and '.join(given)} can only be used with the daily run"
+    if args.data_dir == "":
+        return "--data-dir needs a directory"
+    return None
+
+
 def validate_backfill_args(args, now=None):
     """Return an error message for an invalid backfill invocation, else None."""
     if not args.backfill:
@@ -5059,7 +5099,8 @@ def parse_arguments(args=None):
         "  Backfill:   python scrape_fund_price.py --backfill --from 2021-12-01\n"
         "  Closed:     python scrape_fund_price.py --import-closed\n"
         "  Dividends:  python scrape_fund_price.py --backfill-dividends\n"
-        "              (optionally --from 2021-12-01)",
+        "              (optionally --from 2021-12-01)\n"
+        "  Elsewhere:  python scrape_fund_price.py --no-browser --data-dir out",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
@@ -5101,6 +5142,17 @@ def parse_arguments(args=None):
         type=str,
         metavar="YYYY-MM-DD",
         help="Alias for --start; the date to rebuild history from",
+    )
+    parser.add_argument(
+        "--data-dir",
+        type=str,
+        metavar="DIR",
+        help=f"Directory the daily run reads and writes (default: {DATA_DIR})",
+    )
+    parser.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="Daily run without the FT scraping fallback; Playwright is not needed",
     )
 
     return parser.parse_args(args)
@@ -5233,7 +5285,7 @@ def main(argv=None, now=None):
     args = parse_arguments(argv)
     now = utc_now(now)
 
-    error = validate_one_mode(args)
+    error = validate_one_mode(args) or validate_daily_options(args)
     if error:
         print(f"Error: {error}")
         raise SystemExit(2)
@@ -5292,6 +5344,7 @@ def main(argv=None, now=None):
         return
 
     # Normal scraping mode
+    data_dir = args.data_dir
     failures = []
 
     funds = read_fund_specs(FUNDS_FILE)
@@ -5308,8 +5361,10 @@ def main(argv=None, now=None):
     # non-zero only after everything obtainable has been written.
     results = ScrapeResults()
     try:
-        results = collect_prices(funds, now=now)
-        write_results(results, now=now)
+        results = collect_prices(
+            funds, data_dir=data_dir, now=now, use_browser=not args.no_browser
+        )
+        write_results(results, data_dir=data_dir, now=now)
     except Exception as error:
         results.failures.append(f"prices: {error}")
     failures.extend(results.failures)
@@ -5321,8 +5376,8 @@ def main(argv=None, now=None):
     if pairs:
         fx_results = ScrapeResults()
         try:
-            fx_results = collect_fx_rates(pairs, now=now)
-            write_fx_results(fx_results)
+            fx_results = collect_fx_rates(pairs, data_dir=data_dir, now=now)
+            write_fx_results(fx_results, data_dir=data_dir)
         except Exception as error:
             fx_results.failures.append(f"fx: {error}")
         fx_failures = list(fx_results.failures)
@@ -5332,7 +5387,11 @@ def main(argv=None, now=None):
     # must not cost the day's price summary.
     try:
         dividends = update_dividends(
-            universe, distributions, today=today, sources=sources
+            universe,
+            distributions,
+            data_dir=data_dir,
+            today=today,
+            sources=sources,
         )
     except Exception as error:
         dividends = DividendResults(failures=[f"dividends: {error}"])
@@ -5341,26 +5400,27 @@ def main(argv=None, now=None):
     # The CPI index is its own file from its own source, so it is fetched
     # and written independently as well.
     try:
-        failures.extend(update_uk_cpi(today=today).failures)
+        failures.extend(update_uk_cpi(data_dir=data_dir, today=today).failures)
     except Exception as error:
         failures.append(f"uk_cpi: {error}")
 
     # The Bank Rate is another file from another source, fetched and
     # written independently of the CPI.
     try:
-        failures.extend(update_uk_bank_rate(today=today).failures)
+        failures.extend(update_uk_bank_rate(data_dir=data_dir, today=today).failures)
     except Exception as error:
         failures.append(f"uk_bank_rate: {error}")
 
     # Built from what was just written, so it reflects a partial run too;
     # a day with failures is exactly when the summary is most useful.
     run_date = today.isoformat()
+    stored_in = data_dir or DATA_DIR
     history = list(
-        read_price_history(os.path.join(DATA_DIR, "prices_history.csv")).values()
+        read_price_history(os.path.join(stored_in, "prices_history.csv")).values()
     )
     price_summary = build_price_summary(history, funds, results.failures, run_date)
     fx_summary = build_fx_summary(
-        list(read_fx_rows(os.path.join(DATA_DIR, "fx_history.csv")).values()),
+        list(read_fx_rows(os.path.join(stored_in, "fx_history.csv")).values()),
         pairs,
         fx_failures,
         run_date,
@@ -5373,6 +5433,7 @@ def main(argv=None, now=None):
         price_summary,
         fx_summary,
         run_date,
+        data_dir=data_dir,
         dividend_rows=dividends.summary,
         attention=attention,
     )
