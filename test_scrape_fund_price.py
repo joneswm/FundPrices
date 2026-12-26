@@ -5,6 +5,8 @@ import html
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.parse
@@ -581,7 +583,7 @@ class TestSourceCodeCanonicalisation(DataDirCase):
         self.assertEqual(quotes[0].price, "721.45")
         mock_quotes.assert_called_once()
 
-    @patch("scrape_fund_price.sync_playwright")
+    @patch("playwright.sync_api.sync_playwright")
     @patch("scrape_fund_price.fetch_yahoo_quotes")
     def test_deprecated_code_still_scrapes_correctly(self, mock_quotes, mock_pw):
         """Test an unmigrated funds.txt keeps producing prices."""
@@ -1941,7 +1943,7 @@ class TestFundPriceScraper(DataDirCase):
         return page
 
     @patch("scrape_fund_price.fetch_ft_quotes", side_effect=ValueError("FT down"))
-    @patch("scrape_fund_price.sync_playwright")
+    @patch("playwright.sync_api.sync_playwright")
     def test_collect_prices_mock(self, mock_playwright, mock_ft):
         """Test the FT scraping fallback stores the page's price, dated today."""
         page = self._browser_page(mock_playwright)
@@ -1957,7 +1959,7 @@ class TestFundPriceScraper(DataDirCase):
 
     @patch("scrape_fund_price.yf.Ticker")
     @patch("scrape_fund_price.fetch_ft_quotes", side_effect=ValueError("FT down"))
-    @patch("scrape_fund_price.sync_playwright")
+    @patch("playwright.sync_api.sync_playwright")
     def test_collect_prices_removes_commas_from_all_price_sources(
         self, mock_playwright, mock_ft, mock_ticker
     ):
@@ -2146,7 +2148,7 @@ class TestFundPriceScraper(DataDirCase):
         )
 
     @patch("scrape_fund_price.fetch_ft_quotes", side_effect=ValueError("FT down"))
-    @patch("scrape_fund_price.sync_playwright")
+    @patch("playwright.sync_api.sync_playwright")
     def test_collect_prices_scraping_exception(self, mock_playwright, mock_ft):
         """Test error handling when the scraping fallback raises too."""
         page = self._browser_page(mock_playwright)
@@ -2161,7 +2163,7 @@ class TestFundPriceScraper(DataDirCase):
         self.assertEqual(page.goto.call_count, 3)
 
     @patch("scrape_fund_price.fetch_ft_quotes", side_effect=ValueError("FT down"))
-    @patch("scrape_fund_price.sync_playwright")
+    @patch("playwright.sync_api.sync_playwright")
     def test_collect_prices_retries_timeout_and_succeeds(
         self, mock_playwright, mock_ft
     ):
@@ -2181,7 +2183,7 @@ class TestFundPriceScraper(DataDirCase):
         self.assertEqual(self.read_text("latest_TEST123.price").strip(), "123.45")
 
     @patch("scrape_fund_price.fetch_ft_quotes", side_effect=ValueError("FT down"))
-    @patch("scrape_fund_price.sync_playwright")
+    @patch("playwright.sync_api.sync_playwright")
     def test_collect_prices_uses_last_good_price_after_retry_failure(
         self, mock_playwright, mock_ft
     ):
@@ -2279,7 +2281,7 @@ class TestWindowedScraping(DataDirCase):
             ],
         )
 
-    @patch("scrape_fund_price.sync_playwright")
+    @patch("playwright.sync_api.sync_playwright")
     @patch("scrape_fund_price.fetch_ft_quotes")
     @patch("scrape_fund_price.yf.Ticker")
     def test_browser_not_started_for_api_only_config(self, mock_y, mock_ft, mock_pw):
@@ -2325,7 +2327,7 @@ class TestWindowedScraping(DataDirCase):
         self.assertEqual(len(results.failures), 1)
         self.assertEqual(self.read_text("latest_QQQ.price"), "700.00\n")
 
-    @patch("scrape_fund_price.sync_playwright")
+    @patch("playwright.sync_api.sync_playwright")
     @patch("scrape_fund_price.scrape_price_with_common_settings")
     @patch("scrape_fund_price.fetch_ft_quotes")
     def test_ft_failure_falls_back_to_scraping(self, mock_ft, mock_scrape, mock_pw):
@@ -2465,7 +2467,7 @@ class TestScrapeLoopClock(DataDirCase):
         results = collect_prices([("YA", "SWDA.L")], self.test_dir, now=self.NOW)
         self.assertEqual([row[1] for row in results], ["2026-10-16"])
 
-    @patch("scrape_fund_price.sync_playwright")
+    @patch("playwright.sync_api.sync_playwright")
     @patch("scrape_fund_price.scrape_price_with_common_settings", return_value="7.15")
     @patch("scrape_fund_price.fetch_ft_quotes", side_effect=ValueError("FT down"))
     def test_the_scraping_fallback_is_dated_by_now(self, _ft, _scrape, _pw):
@@ -4897,7 +4899,7 @@ class TestFxInTheDailyRun(DataDirCase):
         rates = ScrapeResults([["USDGBP", "2026-10-30", "0.751234"]])
         ran = self._run(rates)
         self.assertEqual(ran["collect_fx_rates"].call_args.args, (self.PAIRS,))
-        ran["write_fx_results"].assert_called_once_with(rates)
+        ran["write_fx_results"].assert_called_once_with(rates, data_dir=None)
         ran["write_summary"].assert_called_once()
         self.assertIsNone(ran["exit_code"])
 
@@ -4906,7 +4908,7 @@ class TestFxInTheDailyRun(DataDirCase):
         rates = ScrapeResults(failures=["HKDGBP: Error: Timeout"])
         ran = self._run(rates)
         self.assertEqual(ran["exit_code"], 1)
-        ran["write_fx_results"].assert_called_once_with(rates)
+        ran["write_fx_results"].assert_called_once_with(rates, data_dir=None)
         fx_rows = ran["write_summary"].call_args.args[1]
         self.assertEqual(
             [(row.name, row.failed) for row in fx_rows],
@@ -10129,11 +10131,15 @@ class TestMainReadsTheClockOnce(DataDirCase):
         """Test the scrape, the FX snap and the run date all use the one now."""
         with daily_run_stubs(self.test_dir, specs=self.SPECS, pairs=["USDGBP"]) as s:
             main([], now=self.NOW)
-        s["collect_prices"].assert_called_once_with(self.SPECS, now=self.NOW)
-        s["write_results"].assert_called_once_with(
-            s["collect_prices"].return_value, now=self.NOW
+        s["collect_prices"].assert_called_once_with(
+            self.SPECS, data_dir=None, now=self.NOW, use_browser=True
         )
-        s["collect_fx_rates"].assert_called_once_with(["USDGBP"], now=self.NOW)
+        s["write_results"].assert_called_once_with(
+            s["collect_prices"].return_value, data_dir=None, now=self.NOW
+        )
+        s["collect_fx_rates"].assert_called_once_with(
+            ["USDGBP"], data_dir=None, now=self.NOW
+        )
         self.assertEqual(s["write_summary"].call_args.args[2], "2026-10-19")
 
     def test_the_rebuild_and_the_import_pass_now(self):
@@ -10191,8 +10197,8 @@ class TestMainReadsTheClockOnce(DataDirCase):
             main([], now=self.NOW)
         today = date(2026, 10, 19)
         self.assertEqual(s["update_dividends"].call_args.kwargs["today"], today)
-        s["update_uk_cpi"].assert_called_once_with(today=today)
-        s["update_uk_bank_rate"].assert_called_once_with(today=today)
+        s["update_uk_cpi"].assert_called_once_with(data_dir=None, today=today)
+        s["update_uk_bank_rate"].assert_called_once_with(data_dir=None, today=today)
 
     def test_the_dividend_rebuild_maps_once_and_is_dated_by_now(self):
         """Test --backfill-dividends hands one Universe and now's date on."""
@@ -10237,6 +10243,143 @@ class TestOneModeAtATime(unittest.TestCase):
                     stubs[step].assert_not_called()
                 printed = stubs["print"].call_args.args[0]
                 self.assertIn("one mode at a time", printed)
+
+
+class TestNoBrowser(DataDirCase):
+    """Test --no-browser: the FT summary-page fallback off (SPEC-015)."""
+
+    HISTORY = ["Fund", "Date", "Price", "Currency"]
+
+    def test_importing_the_module_does_not_import_playwright(self):
+        """Test the scraper loads where Playwright is not installed."""
+        code = (
+            "import sys; sys.modules['playwright'] = None; "
+            "import scrape_fund_price as s; s.LazyBrowser().close()"
+        )
+        root = os.path.dirname(os.path.abspath(scrape_fund_price.__file__))
+        done = subprocess.run(
+            [sys.executable, "-c", code], cwd=root, capture_output=True, text=True
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    @patch("playwright.sync_api.sync_playwright")
+    @patch("scrape_fund_price.fetch_ft_quotes", side_effect=ValueError("FT down"))
+    def test_a_failed_ft_fund_is_a_carried_failure(self, mock_ft, mock_pw):
+        """Test the FT error is the failure and the stored price is carried."""
+        stored = ["GB00TEST", "2026-10-16", "7.15", "GBP"]
+        self.write_csv("prices_history.csv", self.HISTORY, [stored])
+        results = collect_prices(
+            [("FT", "GB00TEST")], self.test_dir, now=RUN_NOW, use_browser=False
+        )
+        self.assertEqual(list(results), [])
+        self.assertEqual(results.failures, ["GB00TEST: FT down"])
+        self.assertEqual(results.carried, [PriceRow(*stored)])
+        self.assertEqual(mock_ft.call_count, 3)
+        mock_pw.assert_not_called()
+
+    def test_the_option_reaches_the_scrape(self):
+        """Test main() turns the fallback off only when asked to."""
+        with daily_run_stubs(self.test_dir) as s:
+            main(["--no-browser"])
+        self.assertIs(s["collect_prices"].call_args.kwargs["use_browser"], False)
+
+
+class TestDataDirOption(DataDirCase):
+    """Test --data-dir: a daily run kept in a directory of its own (SPEC-015)."""
+
+    HISTORY = ["Fund", "Date", "Price", "Currency"]
+
+    def test_every_step_of_the_daily_run_is_given_the_directory(self):
+        """Test no step is left reading or writing the default directory."""
+        outcomes = {
+            "update_uk_cpi": scrape_fund_price.UkCpiResults(),
+            "update_uk_bank_rate": scrape_fund_price.UkBankRateResults(),
+        }
+        with daily_run_stubs(pairs=["USDGBP"], **outcomes) as s:
+            main(["--data-dir", self.test_dir])
+        for step in (
+            "collect_prices",
+            "write_results",
+            "collect_fx_rates",
+            "write_fx_results",
+            "update_dividends",
+            "update_uk_cpi",
+            "update_uk_bank_rate",
+            "write_summary",
+        ):
+            with self.subTest(step):
+                self.assertEqual(s[step].call_args.kwargs["data_dir"], self.test_dir)
+
+    def test_a_run_reads_and_writes_only_that_directory(self):
+        """Test the default directory is untouched and the summary is whole."""
+        default = self.path("default")
+        target = self.path("target")
+        os.makedirs(target)
+        self.write_csv(
+            "target/prices_history.csv",
+            self.HISTORY,
+            [["QQQ", "2026-10-16", "700.00", "USD"]],
+        )
+        quotes = [Quote("2026-10-19", "707.00", "USD")]
+        with (
+            patch("scrape_fund_price.DATA_DIR", default),
+            patch("scrape_fund_price.FUNDS_FILE", self.write_text("f", "YA,QQQ\n")),
+            patch("scrape_fund_price.DISTRIBUTIONS_FILE", self.path("none")),
+            patch("scrape_fund_price.read_fx_pairs", return_value=[]),
+            patch("scrape_fund_price.fetch_yahoo_quotes", return_value=quotes),
+            patch("scrape_fund_price.fetch_yahoo_dividends", return_value=[]),
+            patch("scrape_fund_price.fetch_yahoo_declared", return_value=None),
+        ):
+            main(["--data-dir", target], now=RUN_NOW)
+        self.assertFalse(os.path.exists(default))
+        self.assertEqual(self.read_text("target/latest_QQQ.price"), "707.00\n")
+        self.assertIn("1.00", self.read_text("target/daily_summary.md"))
+
+    def test_the_daily_options_are_refused_with_another_mode(self):
+        """Test the rebuilds, the import and the export do not take them."""
+        for mode in TestOneModeAtATime.MODES.values():
+            for option in (["--no-browser"], ["--data-dir", self.test_dir]):
+                with self.subTest(mode=mode[0], option=option[0]):
+                    outcomes = {step: {} for step in TestOneModeAtATime.STEPS}
+                    with daily_run_stubs(**outcomes) as stubs:
+                        with self.assertRaises(SystemExit) as error:
+                            main(mode + option)
+                    self.assertEqual(error.exception.code, 2)
+                    for step in TestOneModeAtATime.STEPS:
+                        stubs[step].assert_not_called()
+                    self.assertIn(option[0], stubs["print"].call_args.args[0])
+
+    def test_an_empty_directory_name_is_refused(self):
+        """Test --data-dir "" does not fall back to the default directory."""
+        with daily_run_stubs() as stubs:
+            with self.assertRaises(SystemExit) as error:
+                main(["--data-dir", ""])
+        self.assertEqual(error.exception.code, 2)
+        stubs["collect_prices"].assert_not_called()
+
+
+class TestFilesAreReplacedWhole(DataDirCase):
+    """Test an output file is written beside itself and renamed (SPEC-015)."""
+
+    def test_the_old_file_stands_until_the_new_one_is_finished(self):
+        """Test a reader never sees a half-written file."""
+        path = self.write_text("a.csv", "old\n")
+        with scrape_fund_price.open_for_write(path) as file:
+            file.write("new\n")
+            file.flush()
+            self.assertEqual(self.read_text("a.csv"), "old\n")
+        self.assertEqual(self.read_text("a.csv"), "new\n")
+        self.assertEqual(os.listdir(self.test_dir), ["a.csv"])
+
+    def test_a_write_that_fails_leaves_the_old_file_and_nothing_else(self):
+        """Test the temporary file does not outlive the error."""
+        path = self.write_text("a.csv", "old\n")
+        with self.assertRaisesRegex(ValueError, "midway"):
+            with scrape_fund_price.open_for_write(path) as file:
+                file.write("half")
+                raise ValueError("midway")
+        self.assertEqual(self.read_text("a.csv"), "old\n")
+        self.assertEqual(os.listdir(self.test_dir), ["a.csv"])
 
 
 class TestHistoryArguments(unittest.TestCase):
