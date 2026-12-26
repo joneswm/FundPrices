@@ -54,6 +54,7 @@ None
 
 ## Attention
 
+- **QQQ**: pay dates: 406 Client Error: Not Acceptable for url: https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/46090E103/distribution?idType=cusip&productType=ETF
 - **0639.HK**: pay dates: 403 Client Error: Forbidden for url: https://www.etnet.com.hk/www/eng/stocks/realtime/quote_dividend.php?code=639
 
 ## Biggest movers
