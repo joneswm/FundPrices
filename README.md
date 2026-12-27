@@ -233,9 +233,9 @@ one request per run. There is nothing to configure.
   numbers leaves the file unchanged. A stored month the response lacks is kept
 - `Index` is the ONS's own text (`144.1`), never reformatted
 - A failed request, or a response that has changed (another series, no months, a missing
-  month, a bad number), leaves the last published file as it was and is listed with the run's
-  other failures as `uk_cpi: <error>`; the ONS answers once a month, so the file is rarely
-  anything but the same data re-read
+  month, a bad number), leaves the last published file as it was and is a `uk_cpi` line
+  under "Attention" in the summary, without turning the run red; the index changes once a month,
+  so the file is rarely anything but the same data re-read
 
 The design is [specs/013-uk-cpi](specs/013-uk-cpi/spec.md).
 
@@ -257,7 +257,7 @@ rate of every change) with one request per run. There is nothing to configure.
   routes, and robots is honoured. The history page lists the same official rate
 - A failed request, or a page that has changed (no table, a bad date or rate, a duplicate date,
   history that does not reach back to 2014-12-31), leaves the last published file as it was and is
-  listed with the run's other failures as `uk_bank_rate: <error>`
+  a `uk_bank_rate` line under "Attention" in the summary, without turning the run red
 
 The design is [specs/014-uk-bank-rate](specs/014-uk-bank-rate/spec.md).
 
@@ -300,9 +300,9 @@ No row is invented for today, and a fund with no stored history simply has no ro
 that fell back are listed on the returned results' `.failures`, marked `!` in the daily
 summary, and turn the Actions run red once everything else has been written.
 
-A red run means data is missing: a price or a rate, Yahoo's dividends, the CPI or the
-Bank Rate. A pay-date source that does not answer is a line under "Attention" in the
-summary and the run stays green, since Yahoo's rows and every stored pay date stand.
+A red run means data is missing: a price, an FX rate or Yahoo's dividends. A pay-date
+source, the UK CPI or the Bank Rate that could not be read is a line under "Attention" in
+the summary and the run stays green, since everything already stored stands.
 
 #### Newest-Bar Guard
 
@@ -356,8 +356,8 @@ estimate becoming declared), with ex-date, pay date, amount and currency. It rea
 
 Its **Attention** section lists the stale (`~`) and failed (`!`) instruments, each close
 the newest-bar guard held back, with its move and the close it was measured against, and
-each pay-date source that could not be read. It reads `None` on a quiet day; the CSV does
-not carry the last two.
+each pay-date source, the UK CPI or the Bank Rate that could not be read. It reads `None` on
+a quiet day; the CSV carries only the stale and failed instruments.
 
 ### FX Rates
 
