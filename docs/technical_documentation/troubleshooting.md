@@ -20,6 +20,8 @@ Knowing the contract makes most problems quick to read:
 - A step that crashes as a whole is reported with its name in front, for example
   `prices: <error>`, `fx: <error>`, `uk_cpi: <error>` or `uk_bank_rate: <error>`, so the
   other steps still write their files.
+- A CPI or Bank Rate **fetch** that fails is not a failure of the run: the last published file
+  stays, and the summary's Attention section names it.
 
 Result rows are `[identifier, date, price, currency]`.
 

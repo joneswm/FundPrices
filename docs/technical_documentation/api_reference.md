@@ -890,7 +890,7 @@ numbers leaves the file byte-identical; stored months the response lacks are kep
 touched and the result's `failures` holds `"uk_cpi: <error>"`.
 
 **Returns**: `UkCpiResults` (`failures`). `main()` calls it after the dividends, in the normal mode
-only, and adds its failures to the run's.
+only, and lists its failures as Attention lines.
 
 ## UK Bank Rate
 
@@ -934,7 +934,7 @@ leaves the file byte-identical; stored months the derivation lacks are kept. On 
 page the file is not touched and the result's `failures` holds `"uk_bank_rate: <error>"`.
 
 **Returns**: `UkBankRateResults` (`failures`). `main()` calls it after the UK CPI, in the normal
-mode only, and adds its failures to the run's.
+mode only, and lists its failures as Attention lines.
 
 ## Entry Point
 
@@ -953,8 +953,9 @@ then `uk_cpi.csv`, then `uk_bank_rate.csv`, then the summary. Each step is isola
 exception in one is recorded on the failure list under its name (`prices: <error>`,
 `fx: <error>`, `dividends: <error>`, `uk_cpi: <error>` or `uk_bank_rate: <error>`) and
 costs the later files and the summary nothing, so the run exits non-zero only after
-everything obtainable has been written. A close the guard held back and a pay-date source
-that could not be read (`DividendResults.attention`) are no failure: `main()` hands them
+everything obtainable has been written. A close the guard held back, a pay-date source
+that could not be read (`DividendResults.attention`) and a CPI or Bank Rate fetch that failed are
+no failure: `main()` hands them
 to `write_summary(..., attention=...)` as Attention lines and the run stays green. The rebuilds, the import and the `--history` export
 publish their report through `publish_report()`; a bad invocation exits 2 before any
 network call.

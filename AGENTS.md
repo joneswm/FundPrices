@@ -70,7 +70,8 @@ Point at it rather than copying from it.
   `data/uk_cpi.csv` (SPEC-013) and `data/uk_bank_rate.csv` (SPEC-014). The formats are in
   the README, Output Files
 - A step that fails is listed in the run's failures with a prefix naming it:
-  `prices: <error>`, `fx: <error>`, `uk_cpi: <error>`, `uk_bank_rate: <error>`
+  `prices: <error>`, `fx: <error>`, `uk_cpi: <error>`, `uk_bank_rate: <error>`. A CPI or
+  Bank Rate fetch that only failed to read its source is an Attention line, not a failure
 
 ### Code Quality
 - `./format_code.sh` - Format code with Black and isort

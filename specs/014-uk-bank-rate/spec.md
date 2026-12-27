@@ -66,9 +66,9 @@ Month,Rate,Series,AsOf
   its `AsOf`, so a run that reads the same numbers leaves the file byte-identical. A stored month
   the derivation lacks is kept
 - **FR6**: A fetch that fails after its retries, or a page refused under FR2, leaves
-  `uk_bank_rate.csv` untouched (byte-identical; none is created on a first failed run) and is
-  listed in the run's failures as `uk_bank_rate: <error>`. The run writes everything else, then
-  exits non-zero, as for the other sources
+  `uk_bank_rate.csv` untouched (byte-identical; none is created on a first failed run) and is a
+  `uk_bank_rate` line under Attention in the daily summary. The run stays green: the rate changes
+  a few times a year (#141)
 - **FR7**: Written like the other files: sorted by month, LF endings on every platform, the
   `data/` directory created if missing. The update runs in the normal mode only, after the UK CPI
   and independently of it (a crash is a failure line, never a lost summary)

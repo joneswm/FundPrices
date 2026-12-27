@@ -4868,7 +4868,8 @@ def render_summary_markdown(
     `dividend_rows` (DividendSummaryRow, possibly none) adds a Dividends
     section; without it the output is what it was before dividends existed.
     `attention` holds further Attention lines, Markdown without the bullet:
-    a close the newest-bar guard held back, a pay-date source that failed.
+    a close the newest-bar guard held back, a pay-date source, the CPI or the
+    Bank Rate that could not be read.
     """
     lines = [f"# Daily Price Summary - {run_date}", ""]
 
@@ -5398,16 +5399,19 @@ def main(argv=None, now=None):
     failures.extend(dividends.failures)
 
     # The CPI index is its own file from its own source, so it is fetched
-    # and written independently as well.
+    # and written independently as well. It changes once a month and the last
+    # published file stays, so a fetch that fails is an Attention line (#141);
+    # a crash, such as a file that cannot be written, is still a failure.
+    late_series = []
     try:
-        failures.extend(update_uk_cpi(data_dir=data_dir, today=today).failures)
+        late_series += update_uk_cpi(data_dir=data_dir, today=today).failures
     except Exception as error:
         failures.append(f"uk_cpi: {error}")
 
     # The Bank Rate is another file from another source, fetched and
-    # written independently of the CPI.
+    # written independently of the CPI, and reported by the same rule.
     try:
-        failures.extend(update_uk_bank_rate(data_dir=data_dir, today=today).failures)
+        late_series += update_uk_bank_rate(data_dir=data_dir, today=today).failures
     except Exception as error:
         failures.append(f"uk_bank_rate: {error}")
 
@@ -5425,10 +5429,11 @@ def main(argv=None, now=None):
         fx_failures,
         run_date,
     )
-    # A red run means prices are missing. A held-back close and a pay-date
-    # source that failed need a reader, so they are Attention lines.
+    # A red run means prices, rates or dividends are missing. A held-back
+    # close, and a pay-date source, the CPI or the Bank Rate that could not be
+    # read, need a reader, so they are Attention lines.
     attention = [held.attention() for held in results.held]
-    attention += [attention_line(text) for text in dividends.attention]
+    attention += [attention_line(text) for text in dividends.attention + late_series]
     write_summary(
         price_summary,
         fx_summary,
