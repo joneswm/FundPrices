@@ -9456,13 +9456,14 @@ class TestUkCpiInMain(unittest.TestCase):
         self.update.assert_called_once()
         self.assertIsInstance(self.update.call_args.kwargs["today"], date)
 
-    def test_a_failure_is_in_the_runs_failure_list_after_everything_is_written(self):
-        """Test the run exits non-zero, with prices and summary already written."""
+    def test_a_failed_fetch_is_an_attention_line_and_the_run_stays_green(self):
+        """Test the summary names the source and the run does not exit (#141)."""
         results = scrape_fund_price.UkCpiResults(failures=["uk_cpi: down"])
-        with self.assertRaises(SystemExit):
-            self._main({"return_value": results})
+        self._main({"return_value": results})
         self.write.assert_called_once()
-        self.summary.assert_called_once()
+        self.assertEqual(
+            self.summary.call_args.kwargs["attention"], ["**uk_cpi**: down"]
+        )
 
     def test_a_crash_in_the_update_does_not_cost_the_summary(self):
         """Test an unexpected exception is a failure, as for the dividends."""
@@ -9871,13 +9872,14 @@ class TestUkBankRateInMain(unittest.TestCase):
         self.update.assert_called_once()
         self.assertIsInstance(self.update.call_args.kwargs["today"], date)
 
-    def test_a_failure_is_in_the_runs_failure_list_after_everything_is_written(self):
-        """Test the run exits non-zero, with prices and summary already written."""
+    def test_a_failed_fetch_is_an_attention_line_and_the_run_stays_green(self):
+        """Test the summary names the source and the run does not exit (#141)."""
         results = scrape_fund_price.UkBankRateResults(failures=["uk_bank_rate: down"])
-        with self.assertRaises(SystemExit):
-            self._main({"return_value": results})
+        self._main({"return_value": results})
         self.write.assert_called_once()
-        self.summary.assert_called_once()
+        self.assertEqual(
+            self.summary.call_args.kwargs["attention"], ["**uk_bank_rate**: down"]
+        )
 
     def test_a_crash_in_the_update_does_not_cost_the_summary(self):
         """Test an unexpected exception is a failure, as for the dividends."""
