@@ -1,4 +1,4 @@
-# Daily Price Summary - 2026-12-27
+# Daily Price Summary - 2026-12-28
 
 ## Prices
 
@@ -7,10 +7,10 @@
 | IE0008368742 | USD | 2026-12-24 | 176.41 | 175.40 | 1.01 | +0.58 |
 | IE00B0M63516 | USD | 2026-12-24 | 24.77 | 24.81 | -0.04 | -0.16 |
 | GB00B1FXTF86 | GBP | 2026-12-24 | 7.94 | 8.06 | -0.12 | -1.49 |
-| LU0196696453 | USD | 2026-12-23 | 17.29 | 17.18 | 0.11 | +0.64 |
-| MU0129U00005 | USD | 2026-12-23 | 337.13 | 336.16 | 0.97 | +0.29 |
+| LU0196696453 ~ | USD | 2026-12-23 | 17.29 | 17.18 | 0.11 | +0.64 |
+| MU0129U00005 ~ | USD | 2026-12-23 | 337.13 | 336.16 | 0.97 | +0.29 |
 | LU0164881194 | USD | 2026-12-24 | 313.49 | 316.49 | -3 | -0.95 |
-| 0P00000YAN (JFM0003373) | USD | 2026-12-23 | 164.48 | 164.08 | 0.4 | +0.24 |
+| 0P00000YAN (JFM0003373) ~ | USD | 2026-12-23 | 164.48 | 164.08 | 0.4 | +0.24 |
 | SGLN.L | GBp | 2026-12-24 | 5519 | 5458 | 61 | +1.12 |
 | DPYG.L | GBP | 2026-12-24 | 5.226 | 5.194 | 0.032 | +0.62 |
 | IDTG.L | GBP | 2026-12-24 | 2.6985 | 2.6955 | 0.003 | +0.11 |
@@ -54,6 +54,10 @@ None
 
 ## Attention
 
+- **LU0196696453**: stale: last price 5 days ago
+- **MU0129U00005**: stale: last price 5 days ago
+- **0P00000YAN**: stale: last price 5 days ago
+- **EWQX.L**: close 774.652 of 2026-12-18 not stored, +28.23% on 604.1 of 2026-12-17, not confirmed by 603.6 of 2026-12-22
 - **0639.HK**: pay dates: 403 Client Error: Forbidden for url: https://www.etnet.com.hk/www/eng/stocks/realtime/quote_dividend.php?code=639
 
 ## Biggest movers
