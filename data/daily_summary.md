@@ -26,7 +26,7 @@
 | EWQX.L ~ | GBp | 2026-12-24 | 612.8 | 609.3 | 3.5 | +0.57 |
 | IUAG.L ~ | USD | 2026-12-24 | 90.19 | 90.185 | 0.005 | +0.01 |
 | FLOS.L ~ | GBp | 2026-12-24 | 473.75 | 473.4 | 0.35 | +0.07 |
-| 0639.HK | HKD | 2026-12-28 | 2.795 | 2.79 | 0.005 | +0.18 |
+| 0639.HK | HKD | 2026-12-29 | 2.735 | 2.795 | -0.06 | -2.15 |
 | INXG.L ~ | GBP | 2026-12-24 | 10.792 | 10.756 | 0.036 | +0.33 |
 | IGLS.L ~ | GBP | 2026-12-24 | 127.04 | 127.07 | -0.03 | -0.02 |
 | IGWD.L ~ | GBp | 2026-12-24 | 13091 | 12980 | 111 | +0.86 |
@@ -82,14 +82,13 @@ None
 - **GLTL.L**: stale: last price 5 days ago
 - **WRDG.L**: stale: last price 5 days ago
 - **WDGA.L**: stale: last price 5 days ago
-- **0639.HK**: pay dates: 403 Client Error: Forbidden for url: https://www.etnet.com.hk/www/eng/stocks/realtime/quote_dividend.php?code=639
 
 ## Biggest movers
 
+- **0639.HK**: -2.15%
 - **GRAB**: -1.45%
 - **KNSL**: +0.78%
 - **QQQ**: -0.32%
 - **LU0164881194**: -0.30%
-- **HKDGBP**: +0.20%
 
 Legend: `!` no price this run, `~` stale. Percent changes are unit-independent; absolute deltas are in the instrument's own currency.
