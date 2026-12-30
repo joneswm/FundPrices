@@ -1,4 +1,4 @@
-# Daily Price Summary - 2026-12-29
+# Daily Price Summary - 2026-12-30
 
 ## Prices
 
@@ -10,7 +10,7 @@
 | LU0196696453 ~ | USD | 2026-12-23 | 17.29 | 17.18 | 0.11 | +0.64 |
 | MU0129U00005 ~ | USD | 2026-12-24 | 334.59 | 337.13 | -2.54 | -0.75 |
 | LU0164881194 | USD | 2026-12-28 | 312.55 | 313.49 | -0.94 | -0.30 |
-| 0P00000YAN (JFM0003373) ~ | USD | 2026-12-24 | 165.77 | 164.48 | 1.29 | +0.78 |
+| 0P00000YAN (JFM0003373) | USD | 2026-12-28 | 165.59 | 165.77 | -0.18 | -0.11 |
 | SGLN.L | GBp | 2026-12-29 | 5409 | 5519 | -110 | -1.99 |
 | DPYG.L | GBP | 2026-12-29 | 5.251 | 5.226 | 0.025 | +0.48 |
 | IDTG.L | GBP | 2026-12-29 | 2.688 | 2.6985 | -0.0105 | -0.39 |
@@ -43,10 +43,10 @@
 
 | Name | Rate date | New | Old | Delta | % Delta |
 |---|---|---|---|---|---|
-| NZDGBP | 2026-12-29 | 0.420700 | 0.420500 | 0.000200 | +0.05 |
-| SGDGBP | 2026-12-29 | 0.603470 | 0.601260 | 0.002210 | +0.37 |
-| USDGBP | 2026-12-29 | 0.785500 | 0.782880 | 0.002620 | +0.33 |
-| HKDGBP | 2026-12-29 | 0.100180 | 0.099830 | 0.000350 | +0.35 |
+| NZDGBP | 2026-12-29 | 0.420600 | 0.420500 | 0.000100 | +0.02 |
+| SGDGBP | 2026-12-29 | 0.603450 | 0.601260 | 0.002190 | +0.36 |
+| USDGBP | 2026-12-29 | 0.785390 | 0.782880 | 0.002510 | +0.32 |
+| HKDGBP | 2026-12-29 | 0.100170 | 0.099830 | 0.000340 | +0.34 |
 
 ## Dividends
 
@@ -54,11 +54,11 @@ None
 
 ## Attention
 
-- **IE0008368742**: stale: last price 5 days ago
-- **GB00B1FXTF86**: stale: last price 5 days ago
-- **LU0196696453**: stale: last price 6 days ago
-- **MU0129U00005**: stale: last price 5 days ago
-- **0P00000YAN**: stale: last price 5 days ago
+- **IE0008368742**: stale: last price 6 days ago
+- **GB00B1FXTF86**: stale: last price 6 days ago
+- **LU0196696453**: stale: last price 7 days ago
+- **MU0129U00005**: stale: last price 6 days ago
+- **QQQ**: pay dates: 406 Client Error: Not Acceptable for url: https://dng-api.invesco.com/cache/v1/accounts/en_US/shareclasses/46090E103/distribution?idType=cusip&productType=ETF
 - **0639.HK**: pay dates: 403 Client Error: Forbidden for url: https://www.etnet.com.hk/www/eng/stocks/realtime/quote_dividend.php?code=639
 
 ## Biggest movers
