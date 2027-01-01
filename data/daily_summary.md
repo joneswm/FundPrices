@@ -1,4 +1,4 @@
-# Daily Price Summary - 2026-12-31
+# Daily Price Summary - 2027-01-01
 
 ## Prices
 
@@ -10,7 +10,7 @@
 | LU0196696453 | USD | 2026-12-30 | 17.38 | 17.39 | -0.01 | -0.06 |
 | MU0129U00005 | USD | 2026-12-30 | 330.97 | 333.65 | -2.68 | -0.80 |
 | LU0164881194 | USD | 2026-12-31 | 311.96 | 309.95 | 2.01 | +0.65 |
-| 0P00000YAN (JFM0003373) | USD | 2026-12-29 | 167.35 | 165.59 | 1.76 | +1.06 |
+| 0P00000YAN (JFM0003373) | USD | 2026-12-30 | 166.57 | 167.35 | -0.78 | -0.47 |
 | SGLN.L | GBp | 2026-12-31 | 5426 | 5382 | 44 | +0.82 |
 | DPYG.L | GBP | 2026-12-31 | 5.172 | 5.217 | -0.045 | -0.86 |
 | IDTG.L | GBP | 2026-12-31 | 2.6555 | 2.68275 | -0.02725 | -1.02 |
@@ -54,14 +54,14 @@ None
 
 ## Attention
 
-- **0639.HK**: pay dates: 403 Client Error: Forbidden for url: https://www.etnet.com.hk/www/eng/stocks/realtime/quote_dividend.php?code=639
+None
 
 ## Biggest movers
 
 - **GRAB**: +1.92%
 - **GB00B1FXTF86**: +1.14%
 - **0639.HK**: +1.08%
-- **0P00000YAN**: +1.06%
 - **QQQ**: -1.06%
+- **IDTG.L**: -1.02%
 
 Legend: `!` no price this run, `~` stale. Percent changes are unit-independent; absolute deltas are in the instrument's own currency.
